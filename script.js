@@ -1632,6 +1632,15 @@
       ctx.stroke();
     }
 
+    if (activeBuffs.magnet > 0) {
+      ctx.strokeStyle = "rgba(91, 180, 255, 0.36)";
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 24 + Math.sin(elapsed * 5) * 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (player.invuln > 0 && Math.floor(elapsed * 16) % 2 === 0) {
       ctx.globalAlpha = 0.45;
     }
@@ -1704,6 +1713,10 @@
     }
 
     drawBackground();
+    if (activeBuffs.timedew > 0) {
+      ctx.fillStyle = "rgba(160, 110, 255, 0.08)";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    }
     drawInterferometerDevices();
     drawCrystalPayload();
 
