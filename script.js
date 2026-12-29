@@ -1112,6 +1112,30 @@
     ctx.restore();
   }
 
+  function drawChamberProgressBar() {
+    if (gameMode !== config.MODE.CAMPAIGN) return;
+    const lvl = getActiveLevel();
+    const prevTarget = currentLevelIdx > 0 ? config.LEVELS[currentLevelIdx - 1].targetScore : 0;
+    const span = Math.max(1, lvl.targetScore - prevTarget);
+    const ratio = math.clamp((score - prevTarget) / span, 0, 1);
+    const bw = 280;
+    const bx = WIDTH / 2 - bw / 2;
+    const by = HEIGHT - 22;
+    ctx.save();
+    ctx.fillStyle = "rgba(6, 20, 18, 0.72)";
+    ctx.strokeStyle = "rgba(244, 201, 93, 0.45)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, 8, 999);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = lvl.theme.accent;
+    ctx.beginPath();
+    ctx.roundRect(bx + 1, by + 1, Math.max(0, (bw - 2) * ratio), 6, 999);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawActiveBuffBadges() {
     const entries = Object.entries(activeBuffs).filter(([, t]) => t > 0);
     if (entries.length === 0) return;
@@ -1684,6 +1708,7 @@
       drawParticles();
       drawFloatingTexts();
       drawActiveBuffBadges();
+      drawChamberProgressBar();
       drawBanner();
     }
 
