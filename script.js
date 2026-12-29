@@ -1790,8 +1790,30 @@
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
       e.preventDefault();
     }
-    if (e.code === "KeyP" || e.code === "Escape") {
+    if (e.code === "KeyM") {
+      audio.unlock();
+      userSettings.muted = audio.toggleMute();
+      storage.saveSettings(userSettings);
+      syncMuteUI();
+      return;
+    }
+    if (e.code === "Escape") {
+      if (!settingsMenu.classList.contains("hidden")) { closeSettings(); return; }
+      if (!levelSelectMenu.classList.contains("hidden")) { levelSelectMenu.classList.add("hidden"); mainMenu.classList.remove("hidden"); return; }
+      if (!achievementsMenu.classList.contains("hidden")) { achievementsMenu.classList.add("hidden"); mainMenu.classList.remove("hidden"); return; }
       togglePause();
+      return;
+    }
+    if (e.code === "KeyP") {
+      togglePause();
+      return;
+    }
+    if (e.code === "KeyR" && gameState === STATE.PAUSED) {
+      startGame(gameMode === config.MODE.ENDLESS ? 1 : getActiveLevel().id, gameMode);
+      return;
+    }
+    if (e.code === "Enter" && gameState === STATE.GAME_OVER) {
+      startGame(1, gameMode);
       return;
     }
     if (e.code === "Space") {
