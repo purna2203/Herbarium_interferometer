@@ -234,22 +234,34 @@
   }
 
   function spawnSpore() {
-    const pad = 44;
+    const pad = 48;
     let x = pad + Math.random() * (WIDTH - pad * 2);
     let y = pad + Math.random() * (HEIGHT - pad * 2);
     if (Math.hypot(x - player.x, y - player.y) < 110) {
       x = WIDTH - x;
       y = HEIGHT - y;
     }
-    const isRare = Math.random() < 0.22;
+    if (Math.hypot(x - crystal.x, y - crystal.y) < 76) {
+      y = y < HEIGHT / 2 ? Math.max(pad, y - 92) : Math.min(HEIGHT - 96, y + 92);
+    }
+    const types = Object.values(config.SPORE_TYPES);
+    const def = math.weightedPick(types);
     spores.push({
       x,
       y,
-      r: isRare ? 12 : 9,
-      value: isRare ? 25 : 10,
-      color: isRare ? "#6ef0d2" : "#f4c95d",
+      vx: (Math.random() - 0.5) * 18,
+      vy: (Math.random() - 0.5) * 14,
+      type: def.id,
+      r: def.radius,
+      value: def.value,
+      heal: def.heal || 0,
+      cooldownReduce: def.cooldownReduce || 0,
+      comboBonus: def.comboBonus || 1,
+      color: def.color,
+      core: def.core || "#fffdf0",
       pulse: Math.random() * Math.PI * 2,
-      life: 10
+      life: def.life,
+      maxLife: def.life
     });
   }
 
@@ -415,21 +427,28 @@
     for (let i = spores.length - 1; i >= 0; i--) {
       const s = spores[i];
       s.pulse += dt * 4.2;
+      s.x = math.clamp(s.x + (s.vx || 0) * dt, 34, WIDTH - 34);
+      s.y = math.clamp(s.y + (s.vy || 0) * dt, 34, HEIGHT - 92);
       s.life -= dt;
       if (s.life <= 0) {
         spores.splice(i, 1);
         continue;
       }
-      if (Math.hypot(player.x - s.x, player.y - s.y) < player.radius + s.r + 4) {
-        combo += 1;
-        comboTimer = 2.6;
-        const mult = Math.min(4, 1 + Math.floor(combo / 4));
+      if (Math.hypot(player.x - s.x, player.y - s.y) < player.radius + s.r + 5) {
+        combo += (s.comboBonus || 1);
+        comboTimer = 3.1;
+        const mult = Math.min(5, 1 + Math.floor(combo / 4));
         const gained = s.value * mult;
         score += gained;
         addFloatingText(s.x, s.y - 8, mult > 1 ? `+${gained} x${mult}` : `+${gained}`, s.color, mult > 1 ? 16 : 14);
         wave = 1 + Math.floor(score / 120);
-        if (s.value >= 25 && crystal.hp < crystal.maxHp) {
-          crystal.hp = Math.min(crystal.maxHp, crystal.hp + 5);
+        if (s.heal > 0 && crystal.hp < crystal.maxHp) {
+          crystal.hp = Math.min(crystal.maxHp, crystal.hp + s.heal);
+          addFloatingText(crystal.x, crystal.y - 34, `+${s.heal}% HP`, "#6ef0d2", 13);
+        }
+        if (s.cooldownReduce > 0 && interferometer.cooldown > 0) {
+          interferometer.cooldown = Math.max(0, interferometer.cooldown - s.cooldownReduce);
+          addFloatingText(s.x, s.y - 24, "PULSE +", "#5bb4ff", 12);
         }
         bestScore = storage.saveBestScore(score, "campaign");
         audio.playSpore(combo, s.value >= 25);
@@ -548,13 +567,14 @@
     ctx.arc(0, 0, glowR * 1.9, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.globalAlpha = 1;
+    const fadeAlpha = s.life < 2.2 ? (0.45 + 0.55 * Math.abs(Math.sin(elapsed * 12))) : 1;
+    ctx.globalAlpha = fadeAlpha;
     ctx.fillStyle = s.color;
     ctx.beginPath();
     ctx.arc(0, 0, s.r + Math.sin(s.pulse) * 1.2, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = "#fffdf0";
+    ctx.fillStyle = s.core || "#fffdf0";
     ctx.beginPath();
     ctx.arc(-s.r * 0.25, -s.r * 0.25, s.r * 0.3, 0, Math.PI * 2);
     ctx.fill();
