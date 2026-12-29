@@ -102,6 +102,9 @@
 
   let spores = [];
   let thorns = [];
+  let powerUps = [];
+  let activeBuffs = { aegis: 0, overcharge: 0, magnet: 0, timedew: 0 };
+  let powerUpTimer = 11;
   let particles = [];
   let floatingTexts = [];
   let hitstopTimer = 0;
@@ -177,6 +180,9 @@
 
     spores = [];
     thorns = [];
+    powerUps = [];
+    activeBuffs = { aegis: 0, overcharge: 0, magnet: 0, timedew: 0 };
+    powerUpTimer = 11;
     particles = [];
     floatingTexts = [];
     hitstopTimer = 0;
@@ -306,11 +312,30 @@
     addBurst(player.x, player.y, "#6ef0d2", 10, 140);
   }
 
+  function maybeDropPowerUp(x, y, chance = 0.14) {
+    if (powerUps.length >= 2 || Math.random() > chance) return;
+    const p = entities.createPowerUp(x, y);
+    if (p) powerUps.push(p);
+  }
+
+  function applyPowerUp(p) {
+    audio.playPowerUp();
+    addBurst(p.x, p.y, p.color, 18, 190);
+    if (p.id === "mend") {
+      crystal.hp = Math.min(crystal.maxHp, crystal.hp + (p.heal || 25));
+      addFloatingText(crystal.x, crystal.y - 38, `+${p.heal || 25}% MEND`, p.color, 16);
+      updateHUD();
+      return;
+    }
+    activeBuffs[p.id] = Math.max(activeBuffs[p.id] || 0, p.duration || 6);
+    addFloatingText(p.x, p.y - 16, p.label.toUpperCase(), p.color, 16);
+  }
+
   function activateInterferometer() {
     if (gameState !== STATE.PLAYING || interferometer.cooldown > 0) return;
 
     interferometer.activeTimer = interferometer.duration;
-    interferometer.cooldown = interferometer.cooldownMax;
+    interferometer.cooldown = interferometer.cooldownMax * (activeBuffs.overcharge > 0 ? 0.5 : 1);
     shakeTime = 0.2;
     shakeIntensity = 5;
 
@@ -347,6 +372,9 @@
     if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
     if (beam.flashTimer > 0) beam.flashTimer = Math.max(0, beam.flashTimer - dt);
+    for (const k of Object.keys(activeBuffs)) {
+      if (activeBuffs[k] > 0) activeBuffs[k] = Math.max(0, activeBuffs[k] - dt);
+    }
     if (interferometer.activeTimer > 0) interferometer.activeTimer = Math.max(0, interferometer.activeTimer - dt);
     if (interferometer.cooldown > 0) { interferometer.cooldown = Math.max(0, interferometer.cooldown - dt); if (pulseFill) { const ready = 1 - math.clamp(interferometer.cooldown / interferometer.cooldownMax, 0, 1); pulseFill.style.width = `${Math.round(ready * 100)}%`; pulseFill.style.opacity = ready >= 0.99 ? "1" : "0.65"; } }
     if (comboTimer > 0) {
@@ -406,6 +434,30 @@
       sporeTimer = Math.max(0.75, 1.55 - wave * 0.08);
     }
 
+    powerUpTimer -= dt;
+    if (powerUpTimer <= 0 && powerUps.length < 2) {
+      const pu = entities.createPowerUp(
+        110 + Math.random() * (WIDTH - 220),
+        110 + Math.random() * (HEIGHT - 230)
+      );
+      if (pu) powerUps.push(pu);
+      powerUpTimer = 15 + Math.random() * 6;
+    }
+
+    for (let i = powerUps.length - 1; i >= 0; i--) {
+      const p = powerUps[i];
+      p.pulse += dt * 4;
+      p.life -= dt;
+      if (p.life <= 0) {
+        powerUps.splice(i, 1);
+        continue;
+      }
+      if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + p.r + 6) {
+        applyPowerUp(p);
+        powerUps.splice(i, 1);
+      }
+    }
+
     thornTimer -= dt;
     if (thornTimer <= 0) {
       spawnThorn();
@@ -415,6 +467,15 @@
     for (let i = spores.length - 1; i >= 0; i--) {
       const s = spores[i];
       s.pulse += dt * 4.2;
+      if (activeBuffs.magnet > 0) {
+        const mdx = player.x - s.x;
+        const mdy = player.y - s.y;
+        const mdist = Math.hypot(mdx, mdy);
+        if (mdist > 4 && mdist < 280) {
+          s.x += (mdx / mdist) * 240 * dt;
+          s.y += (mdy / mdist) * 240 * dt;
+        }
+      }
       s.x = math.clamp(s.x + (s.vx || 0) * dt, 34, WIDTH - 34);
       s.y = math.clamp(s.y + (s.vy || 0) * dt, 34, HEIGHT - 92);
       s.life -= dt;
@@ -450,15 +511,16 @@
 
     for (let i = thorns.length - 1; i >= 0; i--) {
       const t = thorns[i];
+      const slowFactor = activeBuffs.timedew > 0 ? 0.5 : 1;
       if (t.type === "blight") {
-        t.phase = (t.phase || 0) + dt * 4.2;
+        t.phase = (t.phase || 0) + dt * 4.2 * slowFactor;
         const perp = t.baseAngle + Math.PI / 2;
         const sway = Math.sin(t.phase) * 72;
-        t.x += (t.vx + Math.cos(perp) * sway) * dt;
-        t.y += (t.vy + Math.sin(perp) * sway) * dt;
+        t.x += (t.vx + Math.cos(perp) * sway) * dt * slowFactor;
+        t.y += (t.vy + Math.sin(perp) * sway) * dt * slowFactor;
       } else {
-        t.x += t.vx * dt;
-        t.y += t.vy * dt;
+        t.x += t.vx * dt * slowFactor;
+        t.y += t.vy * dt * slowFactor;
       }
       t.rot += t.rotSpeed * dt;
 
@@ -504,6 +566,7 @@
         bestScore = storage.saveBestScore(score, "campaign");
         audio.playShatter(t.type === "briar");
         addBurst(t.x, t.y, t.color || "#6ef0d2", 12, 165);
+        maybeDropPowerUp(t.x, t.y, t.type === "briar" ? 0.3 : 0.1);
         thorns.splice(i, 1);
         updateHUD();
         continue;
@@ -511,6 +574,13 @@
 
       // Enemy hits the central crystal payload
       if (Math.hypot(crystal.x - t.x, crystal.y - t.y) < crystal.radius + t.r - 4) {
+        if (activeBuffs.aegis > 0) {
+          audio.playBeamDeflect();
+          addBurst(t.x, t.y, "#6ef0d2", 14, 170);
+          addFloatingText(crystal.x, crystal.y - 42, "SHIELDED", "#6ef0d2", 13);
+          thorns.splice(i, 1);
+          continue;
+        }
         const dmg = t.damage || 18;
         crystal.hp = Math.max(0, crystal.hp - dmg);
         crystal.hitFlash = 0.35;
