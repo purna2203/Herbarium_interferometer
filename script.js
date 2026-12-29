@@ -41,6 +41,16 @@
 
   const fsm = stateMod.createStateMachine(STATE.MENU);
   let gameState = STATE.MENU;
+  let gameMode = config.MODE.CAMPAIGN;
+  let progress = storage.loadProgress();
+  let currentLevelIdx = 0;
+  let currentTheme = config.LEVELS[0].theme;
+  let banner = { title: "", subtitle: "", timer: 0, maxTimer: 2.6 };
+  let damageTaken = 0;
+  let levelDamageStart = 0;
+  let runTime = 0;
+  let cancelsUsed = 0;
+  let intercepts = 0;
   let score = 0;
   let bestScore = storage.loadBestScore("campaign");
   let wave = 1;
@@ -149,7 +159,29 @@
     }
   }
 
-  function resetGame() {
+  function showBanner(title, subtitle, duration = 2.6) {
+    banner = { title, subtitle, timer: duration, maxTimer: duration };
+  }
+
+  function getActiveLevel() {
+    return config.LEVELS[math.clamp(currentLevelIdx, 0, config.LEVELS.length - 1)];
+  }
+
+  function resetGame(startLevel = 1, mode = null) {
+    if (mode) gameMode = mode;
+    currentLevelIdx = math.clamp(startLevel - 1, 0, config.LEVELS.length - 1);
+    const lvl = getActiveLevel();
+    currentTheme = lvl.theme;
+    bestScore = storage.loadBestScore(gameMode);
+    damageTaken = 0;
+    levelDamageStart = 0;
+    runTime = 0;
+    cancelsUsed = 0;
+    intercepts = 0;
+    showBanner(
+      gameMode === config.MODE.ENDLESS ? "ENDLESS CONSERVATORY" : `CHAMBER ${lvl.id}: ${lvl.name.toUpperCase()}`,
+      gameMode === config.MODE.ENDLESS ? "Survive escalating interference waves" : lvl.subtitle
+    );
     score = 0;
     wave = 1;
     combo = 0;
@@ -279,14 +311,14 @@
 
   function spawnThorn(forcedType = null) {
     let type = forcedType;
+    const lvl = getActiveLevel();
     if (!type) {
-      const pool = wave >= 5 ? ["thorn", "dart", "briar", "blight"]
-        : wave >= 4 ? ["thorn", "dart", "briar"]
-        : wave >= 2 ? ["thorn", "dart"]
-        : ["thorn"];
+      const pool = gameMode === config.MODE.ENDLESS
+        ? (wave >= 5 ? ["thorn", "dart", "briar", "blight"] : wave >= 3 ? ["thorn", "dart", "briar"] : ["thorn", "dart"])
+        : lvl.enemyPool;
       type = pool[Math.floor(Math.random() * pool.length)];
     }
-    const speedBase = 108 + wave * 16;
+    const speedBase = lvl.thornSpeedBase + (gameMode === config.MODE.ENDLESS ? wave * 10 : Math.floor((wave - 1) * 5));
     thorns.push(entities.createEnemy(type, crystal.x, crystal.y, speedBase));
   }
 
@@ -366,6 +398,8 @@
 
   function updateGame(dt) {
     if (hitstopTimer > 0) { hitstopTimer = Math.max(0, hitstopTimer - dt); return; }
+    runTime += dt;
+    if (banner.timer > 0) banner.timer = Math.max(0, banner.timer - dt);
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
@@ -663,6 +697,29 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(p.symbol || "★", 0, 1);
+    ctx.restore();
+  }
+
+  function drawBanner() {
+    if (banner.timer <= 0) return;
+    const progressRatio = banner.timer / banner.maxTimer;
+    const alpha = progressRatio > 0.8 ? (1 - progressRatio) / 0.2 : Math.min(1, progressRatio / 0.25);
+    ctx.save();
+    ctx.globalAlpha = math.clamp(alpha, 0, 1);
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(7, 22, 19, 0.78)";
+    ctx.strokeStyle = "rgba(244, 201, 93, 0.6)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(WIDTH / 2 - 210, 74, 420, 62, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f4c95d";
+    ctx.font = "800 18px \"Segoe UI\", system-ui, sans-serif";
+    ctx.fillText(banner.title, WIDTH / 2, 100);
+    ctx.fillStyle = "#cdebe2";
+    ctx.font = "500 13px \"Segoe UI\", system-ui, sans-serif";
+    ctx.fillText(banner.subtitle, WIDTH / 2, 121);
     ctx.restore();
   }
 
@@ -1237,6 +1294,7 @@
       drawParticles();
       drawFloatingTexts();
       drawActiveBuffBadges();
+      drawBanner();
     }
 
     ctx.restore();
