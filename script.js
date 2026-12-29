@@ -226,11 +226,40 @@
     updateHUD();
   }
 
-  function startGame() {
+  function startGame(startLevel = 1, mode = null) {
+    const lvlNum = typeof startLevel === "number" ? startLevel : 1;
     audio.unlock();
     audio.playClick();
-    resetGame();
+    resetGame(lvlNum, mode || gameMode);
     setState(STATE.PLAYING);
+  }
+
+  function advanceChamberIfReady() {
+    if (gameMode !== config.MODE.CAMPAIGN) return;
+    if (typeof activeBoss !== "undefined" && activeBoss) return;
+    const lvl = getActiveLevel();
+    if (score < lvl.targetScore) return;
+    if (lvl.bossId && (typeof spawnedBosses === "undefined" || !spawnedBosses.has(lvl.bossId))) {
+      return;
+    }
+    if (!progress.completedLevels.includes(lvl.id)) {
+      progress.completedLevels.push(lvl.id);
+    }
+    if (currentLevelIdx < config.LEVELS.length - 1) {
+      currentLevelIdx += 1;
+      const next = getActiveLevel();
+      currentTheme = next.theme;
+      progress.unlockedLevel = Math.max(progress.unlockedLevel, next.id);
+      storage.saveProgress(progress);
+      levelDamageStart = damageTaken;
+      crystal.hp = Math.min(crystal.maxHp, crystal.hp + 15);
+      audio.playLevelUp();
+      showBanner(`CHAMBER ${next.id}: ${next.name.toUpperCase()}`, next.subtitle, 3.0);
+      addBurst(crystal.x, crystal.y, next.theme.accent, 28, 250);
+    } else {
+      storage.saveProgress(progress);
+      if (typeof triggerVictory === "function") triggerVictory();
+    }
   }
 
   function togglePause() {
@@ -366,6 +395,7 @@
   function activateInterferometer() {
     if (gameState !== STATE.PLAYING || interferometer.cooldown > 0) return;
 
+    cancelsUsed += 1;
     interferometer.activeTimer = interferometer.duration;
     interferometer.cooldown = interferometer.cooldownMax * (activeBuffs.overcharge > 0 ? 0.5 : 1);
     shakeTime = 0.2;
@@ -569,6 +599,7 @@
       if (beamHit.distance < t.r + 7) {
         score += 8;
         beamDeflects += 1;
+        intercepts += 1;
         addFloatingText(beamHit.cx, beamHit.cy - 10, "+8 DEFLECT", "#f4c95d", 13);
         beam.flashTimer = 0.22;
         wave = 1 + Math.floor(score / 120);
@@ -595,6 +626,7 @@
         }
         const pts = t.scoreValue || 6;
         score += pts;
+        intercepts += 1;
         wave = 1 + Math.floor(score / 120);
         addFloatingText(t.x, t.y - 6, `+${pts}`, t.stroke || "#6ef0d2", 13);
         bestScore = storage.saveBestScore(score, "campaign");
@@ -616,6 +648,7 @@
           continue;
         }
         const dmg = t.damage || 18;
+        damageTaken += dmg;
         crystal.hp = Math.max(0, crystal.hp - dmg);
         crystal.hitFlash = 0.35;
         combo = 0;
@@ -642,6 +675,7 @@
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
     }
+    advanceChamberIfReady();
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
       ft.y += ft.vy * dt;
