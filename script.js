@@ -299,6 +299,7 @@
     hud.classList.toggle("hidden", next === STATE.MENU);
     syncTouchControls();
     hud.setAttribute("aria-hidden", String(next === STATE.MENU));
+    canvas.classList.toggle("playing", next === STATE.PLAYING);
     if (next !== STATE.PLAYING) {
       keys.clear();
       pointer.active = false;
@@ -1694,6 +1695,10 @@
     elapsed += dt;
 
     updateAmbient(dt);
+    if (gameState === STATE.MENU && !userSettings.reducedMotion) {
+      beam.angle = Math.sin(elapsed * 0.6) * 0.14;
+      crystal.hitFlash = 0;
+    }
     if (gameState === STATE.PLAYING) {
       updateGame(dt);
     }
