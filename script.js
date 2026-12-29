@@ -26,7 +26,7 @@
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
 
-  const { config, math, storage, state: stateMod, audio: audioMod, renderer: rendererMod } = window.Herbarium;
+  const { config, math, storage, state: stateMod, audio: audioMod, renderer: rendererMod, entities } = window.Herbarium;
   const userSettings = storage.loadSettings();
   const audio = audioMod.createAudioEngine(userSettings);
 
@@ -271,35 +271,17 @@
     });
   }
 
-  function spawnThorn() {
-    const edge = Math.floor(Math.random() * 4);
-    let x = 0;
-    let y = 0;
-    if (edge === 0) {
-      x = Math.random() * WIDTH;
-      y = -24;
-    } else if (edge === 1) {
-      x = WIDTH + 24;
-      y = Math.random() * HEIGHT;
-    } else if (edge === 2) {
-      x = Math.random() * WIDTH;
-      y = HEIGHT + 24;
-    } else {
-      x = -24;
-      y = Math.random() * HEIGHT;
+  function spawnThorn(forcedType = null) {
+    let type = forcedType;
+    if (!type) {
+      const pool = wave >= 5 ? ["thorn", "dart", "briar", "blight"]
+        : wave >= 4 ? ["thorn", "dart", "briar"]
+        : wave >= 2 ? ["thorn", "dart"]
+        : ["thorn"];
+      type = pool[Math.floor(Math.random() * pool.length)];
     }
-
-    const aimAngle = Math.atan2(crystal.y - y, crystal.x - x) + (Math.random() - 0.5) * 0.25;
-    const speed = 115 + wave * 20 + Math.random() * 45;
-    thorns.push({
-      x,
-      y,
-      vx: Math.cos(aimAngle) * speed,
-      vy: Math.sin(aimAngle) * speed,
-      r: 13 + Math.random() * 5,
-      rot: Math.random() * Math.PI * 2,
-      rotSpeed: (Math.random() - 0.5) * 4.5
-    });
+    const speedBase = 108 + wave * 16;
+    thorns.push(entities.createEnemy(type, crystal.x, crystal.y, speedBase));
   }
 
   function updateAmbient(dt) {
@@ -468,8 +450,16 @@
 
     for (let i = thorns.length - 1; i >= 0; i--) {
       const t = thorns[i];
-      t.x += t.vx * dt;
-      t.y += t.vy * dt;
+      if (t.type === "blight") {
+        t.phase = (t.phase || 0) + dt * 4.2;
+        const perp = t.baseAngle + Math.PI / 2;
+        const sway = Math.sin(t.phase) * 72;
+        t.x += (t.vx + Math.cos(perp) * sway) * dt;
+        t.y += (t.vy + Math.sin(perp) * sway) * dt;
+      } else {
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+      }
       t.rot += t.rotSpeed * dt;
 
       if (t.x < -60 || t.x > WIDTH + 60 || t.y < -60 || t.y > HEIGHT + 60) {
@@ -495,22 +485,34 @@
         continue;
       }
 
-      // Player prism intercepts and shatters shadow thorns to protect the crystal
-      if (Math.hypot(player.x - t.x, player.y - t.y) < player.radius + t.r + 2) {
-        score += 5;
+      // Player prism intercepts and shatters enemies to protect the crystal
+      const hitRadius = player.radius + t.r + (player.dashTimer > 0 ? 10 : 3);
+      if (Math.hypot(player.x - t.x, player.y - t.y) < hitRadius) {
+        if ((t.hp || 1) > 1 && player.dashTimer <= 0) {
+          t.hp -= 1;
+          t.vx *= -0.7;
+          t.vy *= -0.7;
+          audio.playShatter(true);
+          addBurst(t.x, t.y, "#ff8fa3", 8, 120);
+          addFloatingText(t.x, t.y - 12, "CRACK!", "#ff9bb5", 13);
+          continue;
+        }
+        const pts = t.scoreValue || 6;
+        score += pts;
         wave = 1 + Math.floor(score / 120);
-        addFloatingText(t.x, t.y - 6, "+5", "#6ef0d2", 13);
+        addFloatingText(t.x, t.y - 6, `+${pts}`, t.stroke || "#6ef0d2", 13);
         bestScore = storage.saveBestScore(score, "campaign");
-        audio.playShatter(false);
-        addBurst(t.x, t.y, "#6ef0d2", 12, 165);
+        audio.playShatter(t.type === "briar");
+        addBurst(t.x, t.y, t.color || "#6ef0d2", 12, 165);
         thorns.splice(i, 1);
         updateHUD();
         continue;
       }
 
-      // Shadow thorn hits the central crystal payload
+      // Enemy hits the central crystal payload
       if (Math.hypot(crystal.x - t.x, crystal.y - t.y) < crystal.radius + t.r - 4) {
-        crystal.hp = Math.max(0, crystal.hp - 20);
+        const dmg = t.damage || 18;
+        crystal.hp = Math.max(0, crystal.hp - dmg);
         crystal.hitFlash = 0.35;
         combo = 0;
         shakeTime = 0.32;
@@ -594,13 +596,75 @@
     ctx.translate(t.x, t.y);
     ctx.rotate(t.rot);
 
+    if (t.type === "dart") {
+      ctx.fillStyle = "rgba(255, 159, 67, 0.25)";
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = t.color || "#ff9f43";
+      ctx.strokeStyle = t.stroke || "#ffe2b8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(t.r + 5, 0);
+      ctx.lineTo(-t.r, -t.r * 0.72);
+      ctx.lineTo(-t.r * 0.55, 0);
+      ctx.lineTo(-t.r, t.r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (t.type === "briar") {
+      ctx.fillStyle = "rgba(155, 35, 67, 0.3)";
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r + 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = (t.hp || 1) > 1 ? "#9b2343" : "#e84a5f";
+      ctx.strokeStyle = (t.hp || 1) > 1 ? "#ffcfdf" : "#ff8fa3";
+      ctx.lineWidth = (t.hp || 1) > 1 ? 2.6 : 1.6;
+      ctx.beginPath();
+      const spikes = 8;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? t.r : t.r * 0.62;
+        const a = (Math.PI * i) / spikes;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
+    if (t.type === "blight") {
+      ctx.fillStyle = "rgba(168, 85, 247, 0.28)";
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r + 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a855f7";
+      ctx.strokeStyle = "#e9d5ff";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, t.r * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fdf4ff";
+      ctx.beginPath();
+      ctx.arc(-3, -3, t.r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
     ctx.fillStyle = "rgba(255, 107, 122, 0.22)";
     ctx.beginPath();
     ctx.arc(0, 0, t.r + 7, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.fillStyle = "#e84a5f";
-    ctx.strokeStyle = "#ffb3bc";
+    ctx.fillStyle = t.color || "#e84a5f";
+    ctx.strokeStyle = t.stroke || "#ffb3bc";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     const spikes = 6;
