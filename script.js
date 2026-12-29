@@ -62,7 +62,13 @@
     radius: 16,
     speed: 360,
     invuln: 0,
-    angle: 0
+    angle: 0,
+    dashTimer: 0,
+    dashCooldown: 0,
+    dashCooldownMax: 1.8,
+    vx: 0,
+    vy: 0,
+    trail: []
   };
 
   const crystal = {
@@ -155,6 +161,11 @@
     player.y = HEIGHT / 2 + 88;
     player.invuln = 1.2;
     player.angle = 0;
+    player.dashTimer = 0;
+    player.dashCooldown = 0;
+    player.vx = 0;
+    player.vy = 0;
+    player.trail = [];
 
     spores = [];
     thorns = [];
@@ -277,6 +288,15 @@
     }
   }
 
+  function triggerDash() {
+    if (gameState !== STATE.PLAYING || player.dashCooldown > 0) return;
+    player.dashTimer = 0.22;
+    player.dashCooldown = player.dashCooldownMax;
+    player.invuln = Math.max(player.invuln, 0.26);
+    audio.playDash();
+    addBurst(player.x, player.y, "#6ef0d2", 10, 140);
+  }
+
   function activateInterferometer() {
     if (gameState !== STATE.PLAYING || interferometer.cooldown > 0) return;
 
@@ -311,6 +331,8 @@
   function updateGame(dt) {
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+    if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
     if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
     if (beam.flashTimer > 0) beam.flashTimer = Math.max(0, beam.flashTimer - dt);
     if (interferometer.activeTimer > 0) interferometer.activeTimer = Math.max(0, interferometer.activeTimer - dt);
@@ -331,20 +353,34 @@
     if (keys.has("ArrowLeft")) beam.angle = Math.max(-beam.maxAngle, beam.angle - beam.tiltSpeed * dt);
     if (keys.has("ArrowRight")) beam.angle = Math.min(beam.maxAngle, beam.angle + beam.tiltSpeed * dt);
 
+    const moveSpeed = player.speed * (player.dashTimer > 0 ? 2.15 : 1);
+    const prevX = player.x;
+    const prevY = player.y;
     if (dx !== 0 || dy !== 0) {
       pointer.active = false;
       const len = Math.hypot(dx, dy);
-      player.x += (dx / len) * player.speed * dt;
-      player.y += (dy / len) * player.speed * dt;
+      player.x += (dx / len) * moveSpeed * dt;
+      player.y += (dy / len) * moveSpeed * dt;
     } else if (pointer.active) {
       const tx = pointer.x - player.x;
       const ty = pointer.y - player.y;
       const dist = Math.hypot(tx, ty);
-      if (dist > 4) {
-        const step = Math.min(dist, player.speed * 1.15 * dt);
+      if (dist > 5) {
+        const sens = Number(userSettings.pointerSensitivity) || 1.0;
+        const step = Math.min(dist, moveSpeed * 1.2 * sens * dt);
         player.x += (tx / dist) * step;
         player.y += (ty / dist) * step;
+      } else {
+        pointer.active = false;
       }
+    }
+    if (Math.hypot(player.x - prevX, player.y - prevY) > 1.2 && !userSettings.reducedMotion) {
+      player.trail.push({ x: prevX, y: prevY, life: 0.18, r: player.radius * (player.dashTimer > 0 ? 0.95 : 0.72) });
+      if (player.trail.length > 14) player.trail.shift();
+    }
+    for (let i = player.trail.length - 1; i >= 0; i--) {
+      player.trail[i].life -= dt;
+      if (player.trail[i].life <= 0) player.trail.splice(i, 1);
     }
 
     const margin = player.radius + 8;
@@ -849,6 +885,15 @@
   }
 
   function drawPlayer() {
+    for (const tr of player.trail) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, tr.life / 0.18) * 0.32;
+      ctx.fillStyle = player.dashTimer > 0 ? "#f4c95d" : "#6ef0d2";
+      ctx.beginPath();
+      ctx.arc(tr.x, tr.y, tr.r * (tr.life / 0.18), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(player.x, player.y);
 
@@ -951,6 +996,11 @@
     pointer.active = true;
   }
 
+  canvas.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    triggerDash();
+  });
+
   canvas.addEventListener("mousemove", (e) => {
     if (gameState === STATE.PLAYING) updatePointer(e.clientX, e.clientY);
   });
@@ -972,6 +1022,10 @@
     }
     if (e.code === "Space") {
       activateInterferometer();
+      return;
+    }
+    if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
+      triggerDash();
       return;
     }
     keys.add(e.code);
