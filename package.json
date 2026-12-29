@@ -1,0 +1,14 @@
+{
+  "name": "herbarium-interferometer",
+  "version": "1.0.0",
+  "description": "Victorian botanical science arcade game built with HTML5 Canvas and vanilla JavaScript.",
+  "private": true,
+  "scripts": {
+    "validate": "node tests/validate.js",
+    "test": "node --test tests/*.test.js",
+    "build": "node tests/validate.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
