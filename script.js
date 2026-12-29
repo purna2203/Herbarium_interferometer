@@ -798,18 +798,74 @@
     ctx.lineTo(rightX - 18, cy);
     ctx.stroke();
 
+    // Blue & purple continuous energy waves flowing through the narrow channel
+    const chStart = leftX + 22;
+    const chEnd = rightX - 22;
+    const chLen = chEnd - chStart;
+    const waveSamples = 90;
+
+    // Blue wave traveling left -> right
+    ctx.save();
+    ctx.strokeStyle = "#4da8ff";
+    ctx.shadowColor = "#4da8ff";
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i <= waveSamples; i++) {
+      const t = i / waveSamples;
+      const x = chStart + t * chLen;
+      const env = Math.sin(t * Math.PI);
+      const y = cy + Math.sin(t * Math.PI * 10 - elapsed * 6.5) * (10 + 4 * env);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Purple wave traveling right -> left
+    ctx.strokeStyle = "#b45cff";
+    ctx.shadowColor = "#b45cff";
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i <= waveSamples; i++) {
+      const t = i / waveSamples;
+      const x = chStart + t * chLen;
+      const env = Math.sin(t * Math.PI);
+      const y = cy + Math.sin(t * Math.PI * 10 + elapsed * 6.5) * (10 + 4 * env);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Destructive interference ripples expanding where the waves collide
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 4; i++) {
+      const rProg = (elapsed * 0.85 + i * 0.25) % 1;
+      const rx = crystal.x + Math.sin(i * 2.1 + elapsed * 0.9) * 140;
+      const radius = 6 + rProg * 48;
+      const alpha = (1 - rProg) * 0.58;
+      ctx.strokeStyle = i % 2 === 0
+        ? `rgba(77, 168, 255, ${alpha})`
+        : `rgba(180, 92, 255, ${alpha})`;
+      ctx.lineWidth = 2 * (1 - rProg * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(rx, cy, radius, radius * 0.42, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Traveling light pulses between devices
     for (let i = 0; i < 3; i++) {
       const t = (elapsed * 0.45 + i / 3) % 1;
       const px = leftX + 20 + t * (rightX - leftX - 40);
       const pxRev = rightX - 20 - t * (rightX - leftX - 40);
-      ctx.fillStyle = "rgba(244, 201, 93, 0.85)";
+      ctx.fillStyle = "rgba(77, 168, 255, 0.92)";
       ctx.beginPath();
       ctx.arc(px, cy, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "rgba(110, 240, 210, 0.8)";
+      ctx.fillStyle = "rgba(196, 115, 255, 0.92)";
       ctx.beginPath();
-      ctx.arc(pxRev, cy, 2.5, 0, Math.PI * 2);
+      ctx.arc(pxRev, cy, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
 
