@@ -100,6 +100,8 @@
   let spores = [];
   let thorns = [];
   let particles = [];
+  let floatingTexts = [];
+  let hitstopTimer = 0;
   let ambientMotes = [];
 
   function initAmbientMotes() {
@@ -170,6 +172,8 @@
     spores = [];
     thorns = [];
     particles = [];
+    floatingTexts = [];
+    hitstopTimer = 0;
 
     for (let i = 0; i < 4; i++) {
       spawnSpore();
@@ -205,6 +209,11 @@
     finalWave.textContent = String(wave);
     updateHUD();
     setState(STATE.GAME_OVER);
+  }
+
+  function addFloatingText(x, y, text, color = "#eefaf5", size = 15) {
+    if (floatingTexts.length > 32) floatingTexts.shift();
+    floatingTexts.push({ x, y, text, color, size, life: 0.78, maxLife: 0.78, vy: -46 });
   }
 
   function addBurst(x, y, color, count = 12, speed = 150) {
@@ -314,8 +323,10 @@
       canceled += 1;
     }
 
+    if (canceled >= 3) hitstopTimer = 0.045;
     if (canceled > 0) {
       score += canceled * 10;
+      addFloatingText(crystal.x, crystal.y - 46, `CANCELED x${canceled}!`, "#6ef0d2", 18);
       wave = 1 + Math.floor(score / 120);
       bestScore = storage.saveBestScore(score, "campaign");
       updateHUD();
@@ -329,6 +340,7 @@
   }
 
   function updateGame(dt) {
+    if (hitstopTimer > 0) { hitstopTimer = Math.max(0, hitstopTimer - dt); return; }
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
@@ -412,7 +424,9 @@
         combo += 1;
         comboTimer = 2.6;
         const mult = Math.min(4, 1 + Math.floor(combo / 4));
-        score += s.value * mult;
+        const gained = s.value * mult;
+        score += gained;
+        addFloatingText(s.x, s.y - 8, mult > 1 ? `+${gained} x${mult}` : `+${gained}`, s.color, mult > 1 ? 16 : 14);
         wave = 1 + Math.floor(score / 120);
         if (s.value >= 25 && crystal.hp < crystal.maxHp) {
           crystal.hp = Math.min(crystal.maxHp, crystal.hp + 5);
@@ -442,6 +456,7 @@
       if (beamHit.distance < t.r + 7) {
         score += 8;
         beamDeflects += 1;
+        addFloatingText(beamHit.cx, beamHit.cy - 10, "+8 DEFLECT", "#f4c95d", 13);
         beam.flashTimer = 0.22;
         wave = 1 + Math.floor(score / 120);
         bestScore = storage.saveBestScore(score, "campaign");
@@ -457,6 +472,7 @@
       if (Math.hypot(player.x - t.x, player.y - t.y) < player.radius + t.r + 2) {
         score += 5;
         wave = 1 + Math.floor(score / 120);
+        addFloatingText(t.x, t.y - 6, "+5", "#6ef0d2", 13);
         bestScore = storage.saveBestScore(score, "campaign");
         audio.playShatter(false);
         addBurst(t.x, t.y, "#6ef0d2", 12, 165);
@@ -492,6 +508,13 @@
       p.vy *= 0.96;
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.vy *= 0.94;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
     }
   }
 
@@ -932,6 +955,22 @@
     ctx.restore();
   }
 
+  function drawFloatingTexts() {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const ft of floatingTexts) {
+      const alpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.font = `700 ${ft.size}px "Segoe UI", system-ui, sans-serif`;
+      ctx.fillStyle = "rgba(6, 20, 18, 0.72)";
+      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.restore();
+  }
+
   function drawParticles() {
     for (const p of particles) {
       ctx.save();
@@ -946,7 +985,7 @@
 
   function render() {
     ctx.save();
-    if (shakeTime > 0) {
+    if (shakeTime > 0 && userSettings.screenShake && !userSettings.reducedMotion) {
       const sx = (Math.random() - 0.5) * shakeIntensity * 2;
       const sy = (Math.random() - 0.5) * shakeIntensity * 2;
       ctx.translate(sx, sy);
@@ -961,6 +1000,7 @@
       for (const t of thorns) drawThorn(t);
       drawPlayer();
       drawParticles();
+      drawFloatingTexts();
     }
 
     ctx.restore();
