@@ -1623,6 +1623,14 @@
     }
     ctx.save();
     ctx.translate(player.x, player.y);
+    if (player.dashCooldown > 0) {
+      const ready = 1 - math.clamp(player.dashCooldown / player.dashCooldownMax, 0, 1);
+      ctx.strokeStyle = "rgba(244, 201, 93, 0.72)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, player.radius + 7, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ready);
+      ctx.stroke();
+    }
 
     if (player.invuln > 0 && Math.floor(elapsed * 16) % 2 === 0) {
       ctx.globalAlpha = 0.45;
