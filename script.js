@@ -115,6 +115,8 @@
   let powerUps = [];
   let activeBuffs = { aegis: 0, overcharge: 0, magnet: 0, timedew: 0 };
   let powerUpTimer = 11;
+  let activeBoss = null;
+  let spawnedBosses = new Set();
   let particles = [];
   let floatingTexts = [];
   let hitstopTimer = 0;
@@ -215,6 +217,8 @@
     powerUps = [];
     activeBuffs = { aegis: 0, overcharge: 0, magnet: 0, timedew: 0 };
     powerUpTimer = 11;
+    activeBoss = null;
+    spawnedBosses = new Set();
     particles = [];
     floatingTexts = [];
     hitstopTimer = 0;
@@ -232,6 +236,97 @@
     audio.playClick();
     resetGame(lvlNum, mode || gameMode);
     setState(STATE.PLAYING);
+  }
+
+  function spawnBossIfNeeded() {
+    if (gameMode !== config.MODE.CAMPAIGN || activeBoss) return;
+    const lvl = getActiveLevel();
+    if (!lvl.bossId || spawnedBosses.has(lvl.bossId)) return;
+    if (score >= lvl.targetScore - 80) {
+      activeBoss = entities.createBoss(lvl.bossId);
+      spawnedBosses.add(lvl.bossId);
+      audio.playBossWarning();
+      showBanner(activeBoss.name.toUpperCase(), "Use Spacebar Pulse to shatter its core!", 3.2);
+    }
+  }
+
+  function damageBoss(amount, label = "") {
+    if (!activeBoss) return;
+    activeBoss.hp = Math.max(0, activeBoss.hp - amount);
+    activeBoss.hitFlash = 0.25;
+    addBurst(activeBoss.x, activeBoss.y, activeBoss.accent, 18, 220);
+    if (label) addFloatingText(activeBoss.x, activeBoss.y - 38, `${label} -${amount}`, activeBoss.accent, 15);
+    if (activeBoss.hp <= activeBoss.maxHp * 0.5 && activeBoss.phase === 1) {
+      activeBoss.phase = 2;
+      activeBoss.speed *= 1.32;
+      activeBoss.fireInterval *= 0.78;
+      showBanner(`${activeBoss.name.toUpperCase()} — ENRAGED`, "Wave frequency escalating!", 2.2);
+    }
+    if (activeBoss.hp <= 0) {
+      const reward = activeBoss.scoreReward || 300;
+      score += reward;
+      bestScore = storage.saveBestScore(score, gameMode);
+      addBurst(activeBoss.x, activeBoss.y, "#6ef0d2", 36, 280);
+      addBurst(activeBoss.x, activeBoss.y, "#f4c95d", 24, 240);
+      addFloatingText(activeBoss.x, activeBoss.y, `+${reward} DEFEATED!`, "#f4c95d", 20);
+      audio.playLevelUp();
+      hitstopTimer = 0.08;
+      const defeatedId = activeBoss.id;
+      activeBoss = null;
+      maybeDropPowerUp(WIDTH / 2, 160, 1.0);
+      if (defeatedId === "bramble_warden" && typeof unlockAchievement === "function") {
+        unlockAchievement("warden_slayer");
+      }
+      updateHUD();
+    }
+  }
+
+  function updateBoss(dt) {
+    if (!activeBoss) return;
+    if (activeBoss.hitFlash > 0) activeBoss.hitFlash = Math.max(0, activeBoss.hitFlash - dt);
+    if (activeBoss.entering) {
+      activeBoss.y += 95 * dt;
+      if (activeBoss.y >= activeBoss.targetY) {
+        activeBoss.y = activeBoss.targetY;
+        activeBoss.entering = false;
+      }
+      return;
+    }
+    activeBoss.x += activeBoss.dir * activeBoss.speed * dt;
+    if (activeBoss.x < 120) { activeBoss.x = 120; activeBoss.dir = 1; }
+    if (activeBoss.x > WIDTH - 120) { activeBoss.x = WIDTH - 120; activeBoss.dir = -1; }
+    activeBoss.fireTimer -= dt;
+    if (activeBoss.fireTimer <= 0) {
+      activeBoss.fireTimer = activeBoss.fireInterval;
+      const count = activeBoss.phase === 2 ? 3 : 2;
+      for (let i = 0; i < count; i++) {
+        const spread = (i - (count - 1) / 2) * 0.24;
+        const aim = Math.atan2(crystal.y - activeBoss.y, crystal.x - activeBoss.x) + spread;
+        const spd = 155 + activeBoss.phase * 25;
+        thorns.push({
+          type: activeBoss.id === "eclipse_overgrowth" ? "blight" : "thorn",
+          x: activeBoss.x,
+          y: activeBoss.y + activeBoss.radius * 0.5,
+          vx: Math.cos(aim) * spd,
+          vy: Math.sin(aim) * spd,
+          baseAngle: aim,
+          phase: i * 1.4,
+          r: 12,
+          hp: 1,
+          maxHp: 1,
+          damage: 14,
+          scoreValue: 6,
+          rot: aim,
+          rotSpeed: 4,
+          color: activeBoss.color,
+          stroke: activeBoss.accent
+        });
+      }
+    }
+    if (player.dashTimer > 0 && Math.hypot(player.x - activeBoss.x, player.y - activeBoss.y) < player.radius + activeBoss.radius) {
+      player.dashTimer = 0;
+      damageBoss(18, "STRIKE");
+    }
   }
 
   function advanceChamberIfReady() {
@@ -410,6 +505,10 @@
       canceled += 1;
     }
 
+    if (activeBoss) {
+      const dmg = activeBuffs.overcharge > 0 ? 48 : 34;
+      damageBoss(dmg, "INTERFERENCE!");
+    }
     if (canceled >= 3) hitstopTimer = 0.045;
     if (canceled > 0) {
       score += canceled * 10;
@@ -675,6 +774,8 @@
       p.life -= dt;
       if (p.life <= 0) particles.splice(i, 1);
     }
+    spawnBossIfNeeded();
+    updateBoss(dt);
     advanceChamberIfReady();
     for (let i = floatingTexts.length - 1; i >= 0; i--) {
       const ft = floatingTexts[i];
