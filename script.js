@@ -835,6 +835,83 @@
     ctx.restore();
   }
 
+  function drawBoss() {
+    if (!activeBoss) return;
+    const b = activeBoss;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    const pulse = 1 + Math.sin(elapsed * 4.5) * 0.05;
+    const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, b.radius * 2.2);
+    aura.addColorStop(0, b.hitFlash > 0 ? "rgba(255,255,255,0.65)" : b.accent);
+    aura.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.rotate(elapsed * (b.phase === 2 ? 0.9 : 0.45));
+    ctx.scale(pulse, pulse);
+    const petals = b.id === "eclipse_overgrowth" ? 12 : 8;
+    ctx.fillStyle = b.hitFlash > 0 ? "#ffffff" : b.color;
+    ctx.strokeStyle = b.accent;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let i = 0; i < petals * 2; i++) {
+      const r = i % 2 === 0 ? b.radius : b.radius * 0.58;
+      const a = (Math.PI * i) / petals;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#162d2a";
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = b.phase === 2 ? "#ffe066" : b.accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, b.radius * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Boss HP bar at top of canvas
+    ctx.save();
+    const bw = 360;
+    const bx = WIDTH / 2 - bw / 2;
+    const by = 18;
+    ctx.fillStyle = "rgba(7, 22, 19, 0.86)";
+    ctx.strokeStyle = "#d4af5a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(bx - 10, by - 4, bw + 20, 38, 12);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = b.accent;
+    ctx.font = "700 11px \"Segoe UI\", system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(b.name.toUpperCase(), bx, by + 10);
+    ctx.fillStyle = "#eefaf5";
+    ctx.textAlign = "right";
+    ctx.fillText(`${Math.ceil(b.hp)} / ${b.maxHp}`, bx + bw, by + 10);
+    ctx.fillStyle = "rgba(255,255,255,0.14)";
+    ctx.beginPath();
+    ctx.roundRect(bx, by + 18, bw, 9, 999);
+    ctx.fill();
+    const ratio = math.clamp(b.hp / b.maxHp, 0, 1);
+    const barGrad = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    barGrad.addColorStop(0, b.color);
+    barGrad.addColorStop(1, b.accent);
+    ctx.fillStyle = barGrad;
+    ctx.beginPath();
+    ctx.roundRect(bx, by + 18, bw * ratio, 9, 999);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawBanner() {
     if (banner.timer <= 0) return;
     const progressRatio = banner.timer / banner.maxTimer;
@@ -1425,6 +1502,7 @@
       for (const s of spores) drawSpore(s);
       for (const p of powerUps) drawPowerUp(p);
       for (const t of thorns) drawThorn(t);
+      drawBoss();
       drawPlayer();
       drawParticles();
       drawFloatingTexts();
