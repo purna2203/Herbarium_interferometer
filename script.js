@@ -512,6 +512,11 @@
   }
 
   function goToMenu() {
+    activeBoss = null;
+    powerUps = [];
+    floatingTexts = [];
+    banner.timer = 0;
+    currentTheme = config.LEVELS[0].theme;
     setState(STATE.MENU);
   }
 
@@ -1791,6 +1796,10 @@
       updatePointer(e.touches[0].clientX, e.touches[0].clientY);
     }
   }, { passive: false });
+
+  canvas.addEventListener("touchend", () => {
+    pointer.active = false;
+  });
 
   window.addEventListener("pointerdown", () => { audio.unlock(); }, { once: true });
 
