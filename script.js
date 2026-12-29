@@ -23,6 +23,47 @@
   const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const restartBtn = document.getElementById("restartBtn");
   const menuBtn = document.getElementById("menuBtn");
+  const endlessBtn = document.getElementById("endlessBtn");
+  const levelsBtn = document.getElementById("levelsBtn");
+  const levelSelectMenu = document.getElementById("levelSelectMenu");
+  const levelGrid = document.getElementById("levelGrid");
+  const levelBackBtn = document.getElementById("levelBackBtn");
+  const settingsBtn = document.getElementById("settingsBtn");
+  const settingsMenu = document.getElementById("settingsMenu");
+  const settingsCloseBtn = document.getElementById("settingsCloseBtn");
+  const pauseSettingsBtn = document.getElementById("pauseSettingsBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const masterVolInput = document.getElementById("masterVolInput");
+  const sfxVolInput = document.getElementById("sfxVolInput");
+  const ambientVolInput = document.getElementById("ambientVolInput");
+  const sensitivityInput = document.getElementById("sensitivityInput");
+  const muteToggleInput = document.getElementById("muteToggleInput");
+  const shakeToggleInput = document.getElementById("shakeToggleInput");
+  const motionToggleInput = document.getElementById("motionToggleInput");
+  const touchModeSelect = document.getElementById("touchModeSelect");
+  const resetScoresBtn = document.getElementById("resetScoresBtn");
+  const achievementsBtn = document.getElementById("achievementsBtn");
+  const achievementsMenu = document.getElementById("achievementsMenu");
+  const achievementsGrid = document.getElementById("achievementsGrid");
+  const achBackBtn = document.getElementById("achBackBtn");
+  const achievementToast = document.getElementById("achievementToast");
+  const liveAnnouncer = document.getElementById("liveAnnouncer");
+  const victoryMenu = document.getElementById("victoryMenu");
+  const victoryGrade = document.getElementById("victoryGrade");
+  const victoryScore = document.getElementById("victoryScore");
+  const victoryBest = document.getElementById("victoryBest");
+  const victoryTime = document.getElementById("victoryTime");
+  const victoryStats = document.getElementById("victoryStats");
+  const victoryEndlessBtn = document.getElementById("victoryEndlessBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
+  const finalGrade = document.getElementById("finalGrade");
+  const gameOverStats = document.getElementById("gameOverStats");
+  const waveLabel = document.getElementById("waveLabel");
+  const touchControls = document.getElementById("touchControls");
+  const touchTiltLeft = document.getElementById("touchTiltLeft");
+  const touchTiltRight = document.getElementById("touchTiltRight");
+  const touchDash = document.getElementById("touchDash");
+  const touchPulse = document.getElementById("touchPulse");
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
 
@@ -30,10 +71,101 @@
   const userSettings = storage.loadSettings();
   const audio = audioMod.createAudioEngine(userSettings);
 
+  let unlockedAchievements = new Set(storage.loadAchievements());
+  let settingsReturnState = STATE.MENU;
+  let toastTimer = null;
+
+  function announce(msg) {
+    if (liveAnnouncer) liveAnnouncer.textContent = msg;
+  }
+
+  function unlockAchievement(id) {
+    if (unlockedAchievements.has(id)) return;
+    const def = config.ACHIEVEMENTS.find((a) => a.id === id);
+    if (!def) return;
+    unlockedAchievements.add(id);
+    storage.saveAchievements([...unlockedAchievements]);
+    audio.playAchievement();
+    if (achievementToast) {
+      achievementToast.textContent = `${def.icon} Medal Unlocked: ${def.name}`;
+      achievementToast.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => achievementToast.classList.add("hidden"), 3200);
+    }
+    announce(`Medal unlocked: ${def.name}`);
+  }
+
+  function syncTouchControls() {
+    if (!touchControls) return;
+    const isTouchCapable = typeof window !== "undefined" && (("ontouchstart" in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 768);
+    const mode = userSettings.touchControls || "auto";
+    const show = gameState === STATE.PLAYING && (mode === "on" || (mode === "auto" && isTouchCapable));
+    touchControls.classList.toggle("hidden", !show);
+  }
+
+  function syncSettingsUI() {
+    if (masterVolInput) masterVolInput.value = String(userSettings.masterVolume);
+    if (sfxVolInput) sfxVolInput.value = String(userSettings.sfxVolume);
+    if (ambientVolInput) ambientVolInput.value = String(userSettings.ambientVolume);
+    if (sensitivityInput) sensitivityInput.value = String(userSettings.pointerSensitivity || 1);
+    if (muteToggleInput) muteToggleInput.checked = Boolean(userSettings.muted);
+    if (shakeToggleInput) shakeToggleInput.checked = Boolean(userSettings.screenShake);
+    if (motionToggleInput) motionToggleInput.checked = Boolean(userSettings.reducedMotion);
+    if (touchModeSelect) touchModeSelect.value = userSettings.touchControls || "auto";
+    syncSettingsUI();
+    syncTouchControls();
+  }
+
+  function renderLevelGrid() {
+    if (!levelGrid) return;
+    levelGrid.innerHTML = "";
+    config.LEVELS.forEach((lvl) => {
+      const unlocked = lvl.id <= progress.unlockedLevel;
+      const done = progress.completedLevels.includes(lvl.id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "level-tile";
+      btn.disabled = !unlocked;
+      btn.innerHTML = `<div class="lvl-num">Chamber ${lvl.id}${done ? " ✓" : ""}</div><div class="lvl-name">${lvl.name}</div><div class="lvl-meta">${unlocked ? `Target: ${lvl.targetScore}${lvl.bossId ? " • Boss" : ""}` : "Locked"}</div>`;
+      btn.addEventListener("click", () => {
+        levelSelectMenu.classList.add("hidden");
+        startGame(lvl.id, config.MODE.CAMPAIGN);
+      });
+      levelGrid.appendChild(btn);
+    });
+  }
+
+  function renderAchievementsGrid() {
+    if (!achievementsGrid) return;
+    achievementsGrid.innerHTML = "";
+    config.ACHIEVEMENTS.forEach((a) => {
+      const unlocked = unlockedAchievements.has(a.id);
+      const card = document.createElement("div");
+      card.className = `ach-card${unlocked ? " unlocked" : ""}`;
+      card.innerHTML = `<div class="ach-icon">${a.icon}</div><div><div class="ach-title">${a.name}</div><div class="ach-desc">${a.desc}</div></div>`;
+      achievementsGrid.appendChild(card);
+    });
+  }
+
+  function openSettings(fromState) {
+    settingsReturnState = fromState;
+    syncSettingsUI();
+    mainMenu.classList.add("hidden");
+    pauseMenu.classList.add("hidden");
+    settingsMenu.classList.remove("hidden");
+  }
+
+  function closeSettings() {
+    settingsMenu.classList.add("hidden");
+    if (settingsReturnState === STATE.PAUSED) pauseMenu.classList.remove("hidden");
+    else mainMenu.classList.remove("hidden");
+  }
+
   function syncMuteUI() {
     if (!muteBtn) return;
     muteBtn.textContent = userSettings.muted ? "🔇" : "🔊";
     muteBtn.setAttribute("aria-pressed", String(Boolean(userSettings.muted)));
+    if (muteToggleInput) muteToggleInput.checked = Boolean(userSettings.muted);
   }
   const WIDTH = config.WIDTH;
   const HEIGHT = config.HEIGHT;
@@ -137,7 +269,8 @@
   function updateHUD() {
     scoreValue.textContent = String(score);
     bestValue.textContent = String(bestScore);
-    waveValue.textContent = String(wave);
+    if (waveLabel) waveLabel.textContent = gameMode === config.MODE.ENDLESS ? "Wave" : "Chamber";
+    waveValue.textContent = gameMode === config.MODE.ENDLESS ? String(wave) : String(getActiveLevel().id);
     if (comboValue) { const mult = Math.min(5, 1 + Math.floor(combo / 4)); comboValue.textContent = combo >= 4 ? `x${mult} (${combo})` : `x${mult}`; }
     livesValue.textContent = `${Math.max(0, Math.round((crystal.hp / crystal.maxHp) * 100))}%`;
     if (pulseFill) {
@@ -153,7 +286,10 @@
     mainMenu.classList.toggle("hidden", next !== STATE.MENU);
     pauseMenu.classList.toggle("hidden", next !== STATE.PAUSED);
     gameOverMenu.classList.toggle("hidden", next !== STATE.GAME_OVER);
+    if (victoryMenu) victoryMenu.classList.toggle("hidden", next !== STATE.VICTORY);
+    if (next === STATE.PLAYING) { levelSelectMenu.classList.add("hidden"); settingsMenu.classList.add("hidden"); achievementsMenu.classList.add("hidden"); }
     hud.classList.toggle("hidden", next === STATE.MENU);
+    syncTouchControls();
     hud.setAttribute("aria-hidden", String(next === STATE.MENU));
     if (next !== STATE.PLAYING) {
       keys.clear();
@@ -371,12 +507,35 @@
   }
 
   function triggerGameOver() {
-    bestScore = storage.saveBestScore(score, "campaign");
+    bestScore = storage.saveBestScore(score, gameMode);
+    const grade = math.computeGrade({ score, damageTaken, intercepts, victory: false });
+    if (finalGrade) finalGrade.textContent = grade;
     finalScore.textContent = String(score);
     finalBest.textContent = String(bestScore);
-    finalWave.textContent = String(wave);
+    finalWave.textContent = gameMode === config.MODE.ENDLESS ? String(wave) : String(getActiveLevel().id);
+    if (gameOverStats) {
+      gameOverStats.textContent = `Spores: ${sporesCollected} • Intercepts: ${intercepts} • Max Combo: ${maxCombo} • Cancels: ${cancelsUsed} • Time: ${math.formatTime(runTime)}`;
+    }
+    announce(`Game Over. Final score ${score}, Grade ${grade}.`);
     updateHUD();
     setState(STATE.GAME_OVER);
+  }
+
+  function triggerVictory() {
+    bestScore = storage.saveBestScore(score, config.MODE.CAMPAIGN);
+    unlockAchievement("conservatory_champion");
+    if (damageTaken - levelDamageStart === 0) unlockAchievement("flawless_chamber");
+    const grade = math.computeGrade({ score, damageTaken, intercepts, victory: true });
+    if (victoryGrade) victoryGrade.textContent = grade;
+    if (victoryScore) victoryScore.textContent = String(score);
+    if (victoryBest) victoryBest.textContent = String(bestScore);
+    if (victoryTime) victoryTime.textContent = math.formatTime(runTime);
+    if (victoryStats) {
+      victoryStats.textContent = `Spores: ${sporesCollected} • Beam Deflects: ${beamDeflects} • Max Combo: ${maxCombo} • Cancels: ${cancelsUsed} • Damage: ${damageTaken}`;
+    }
+    announce(`Victory! All chambers preserved. Score ${score}, Grade ${grade}.`);
+    updateHUD();
+    setState(STATE.VICTORY);
   }
 
   function addFloatingText(x, y, text, color = "#eefaf5", size = 15) {
@@ -491,6 +650,7 @@
     if (gameState !== STATE.PLAYING || interferometer.cooldown > 0) return;
 
     cancelsUsed += 1;
+    if (cancelsUsed === 1) unlockAchievement("first_cancel");
     interferometer.activeTimer = interferometer.duration;
     interferometer.cooldown = interferometer.cooldownMax * (activeBuffs.overcharge > 0 ? 0.5 : 1);
     shakeTime = 0.2;
@@ -649,7 +809,9 @@
       if (Math.hypot(player.x - s.x, player.y - s.y) < player.radius + s.r + 5) {
         combo += (s.comboBonus || 1);
         if (combo > maxCombo) maxCombo = combo;
+        if (combo >= 12) unlockAchievement("combo_12");
         sporesCollected += 1;
+        if (sporesCollected >= 40) unlockAchievement("spore_collector");
         comboTimer = 3.1;
         const mult = Math.min(5, 1 + Math.floor(combo / 4));
         const gained = s.value * mult;
@@ -698,6 +860,7 @@
       if (beamHit.distance < t.r + 7) {
         score += 8;
         beamDeflects += 1;
+        if (beamDeflects >= 10) unlockAchievement("beam_deflect_10");
         intercepts += 1;
         addFloatingText(beamHit.cx, beamHit.cy - 10, "+8 DEFLECT", "#f4c95d", 13);
         beam.flashTimer = 0.22;
@@ -1582,8 +1745,56 @@
     keys.delete(e.code);
   });
 
-  startBtn.addEventListener("click", startGame);
-  restartBtn.addEventListener("click", startGame);
+  startBtn.addEventListener("click", () => startGame(1, config.MODE.CAMPAIGN));
+  endlessBtn.addEventListener("click", () => startGame(1, config.MODE.ENDLESS));
+  levelsBtn.addEventListener("click", () => { audio.unlock(); audio.playClick(); renderLevelGrid(); mainMenu.classList.add("hidden"); levelSelectMenu.classList.remove("hidden"); });
+  levelBackBtn.addEventListener("click", () => { audio.playClick(); levelSelectMenu.classList.add("hidden"); mainMenu.classList.remove("hidden"); });
+  settingsBtn.addEventListener("click", () => { audio.unlock(); audio.playClick(); openSettings(STATE.MENU); });
+  pauseSettingsBtn.addEventListener("click", () => { audio.playClick(); openSettings(STATE.PAUSED); });
+  settingsCloseBtn.addEventListener("click", () => { audio.playClick(); closeSettings(); });
+  pauseRestartBtn.addEventListener("click", () => startGame(gameMode === config.MODE.ENDLESS ? 1 : getActiveLevel().id, gameMode));
+  achievementsBtn.addEventListener("click", () => { audio.unlock(); audio.playClick(); renderAchievementsGrid(); mainMenu.classList.add("hidden"); achievementsMenu.classList.remove("hidden"); });
+  achBackBtn.addEventListener("click", () => { audio.playClick(); achievementsMenu.classList.add("hidden"); mainMenu.classList.remove("hidden"); });
+  victoryEndlessBtn.addEventListener("click", () => startGame(1, config.MODE.ENDLESS));
+  victoryMenuBtn.addEventListener("click", () => { audio.playClick(); goToMenu(); });
+  restartBtn.addEventListener("click", () => startGame(1, gameMode));
+
+  function updateSetting(key, val) {
+    userSettings[key] = val;
+    storage.saveSettings(userSettings);
+    audio.setSettings(userSettings);
+    syncMuteUI();
+    syncTouchControls();
+  }
+  masterVolInput.addEventListener("input", (e) => updateSetting("masterVolume", Number(e.target.value)));
+  sfxVolInput.addEventListener("input", (e) => updateSetting("sfxVolume", Number(e.target.value)));
+  ambientVolInput.addEventListener("input", (e) => updateSetting("ambientVolume", Number(e.target.value)));
+  sensitivityInput.addEventListener("input", (e) => updateSetting("pointerSensitivity", Number(e.target.value)));
+  muteToggleInput.addEventListener("change", (e) => updateSetting("muted", Boolean(e.target.checked)));
+  shakeToggleInput.addEventListener("change", (e) => updateSetting("screenShake", Boolean(e.target.checked)));
+  motionToggleInput.addEventListener("change", (e) => updateSetting("reducedMotion", Boolean(e.target.checked)));
+  touchModeSelect.addEventListener("change", (e) => updateSetting("touchControls", e.target.value));
+  resetScoresBtn.addEventListener("click", () => {
+    storage.resetScores();
+    bestScore = 0;
+    updateHUD();
+    audio.playClick();
+  });
+
+  function bindHoldButton(btn, keyCode) {
+    if (!btn) return;
+    const down = (e) => { e.preventDefault(); keys.add(keyCode); };
+    const up = (e) => { e.preventDefault(); keys.delete(keyCode); };
+    btn.addEventListener("pointerdown", down);
+    btn.addEventListener("pointerup", up);
+    btn.addEventListener("pointerleave", up);
+    btn.addEventListener("pointercancel", up);
+  }
+  bindHoldButton(touchTiltLeft, "ArrowLeft");
+  bindHoldButton(touchTiltRight, "ArrowRight");
+  touchDash.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerDash(); });
+  touchPulse.addEventListener("pointerdown", (e) => { e.preventDefault(); activateInterferometer(); });
+  window.addEventListener("resize", syncTouchControls);
   resumeBtn.addEventListener("click", () => {
     audio.playClick();
     togglePause();
