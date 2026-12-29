@@ -551,9 +551,12 @@
     floatingTexts.push({ x, y, text, color, size, life: 0.78, maxLife: 0.78, vy: -46 });
   }
 
+  const MAX_PARTICLES = 180;
   function addBurst(x, y, color, count = 12, speed = 150) {
-    for (let i = 0; i < count; i++) {
-      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+    const actualCount = userSettings.reducedMotion ? Math.max(3, Math.floor(count * 0.4)) : count;
+    while (particles.length + actualCount > MAX_PARTICLES) particles.shift();
+    for (let i = 0; i < actualCount; i++) {
+      const a = (Math.PI * 2 * i) / actualCount + Math.random() * 0.4;
       const s = speed * (0.4 + Math.random() * 0.8);
       particles.push({
         x,
