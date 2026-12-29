@@ -77,6 +77,13 @@
     yOffset: 46
   };
 
+  const interferometer = {
+    activeTimer: 0,
+    duration: 0.95,
+    cooldown: 0,
+    cooldownMax: 1.6
+  };
+
   let spores = [];
   let thorns = [];
   let particles = [];
@@ -123,6 +130,8 @@
     crystal.hp = crystal.maxHp;
     crystal.hitFlash = 0;
     beam.angle = 0;
+    interferometer.activeTimer = 0;
+    interferometer.cooldown = 0;
 
     player.x = WIDTH / 2;
     player.y = HEIGHT / 2 + 88;
@@ -251,10 +260,45 @@
     }
   }
 
+  function activateInterferometer() {
+    if (gameState !== STATE.PLAYING || interferometer.cooldown > 0) return;
+
+    interferometer.activeTimer = interferometer.duration;
+    interferometer.cooldown = interferometer.cooldownMax;
+    shakeTime = 0.2;
+    shakeIntensity = 5;
+
+    // Cancel all active shadow thorns as destructive waves neutralize them
+    let canceled = 0;
+    for (let i = thorns.length - 1; i >= 0; i--) {
+      const t = thorns[i];
+      addBurst(t.x, t.y, "#6ef0d2", 14, 190);
+      thorns.splice(i, 1);
+      canceled += 1;
+    }
+
+    if (canceled > 0) {
+      score += canceled * 10;
+      wave = 1 + Math.floor(score / 120);
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+      }
+      updateHUD();
+    }
+
+    // Center glowing cancellation burst
+    addBurst(crystal.x, crystal.y, "#e8fff9", 26, 260);
+    addBurst(crystal.x, crystal.y, "#4da8ff", 14, 210);
+    addBurst(crystal.x, crystal.y, "#b45cff", 14, 210);
+  }
+
   function updateGame(dt) {
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
+    if (interferometer.activeTimer > 0) interferometer.activeTimer = Math.max(0, interferometer.activeTimer - dt);
+    if (interferometer.cooldown > 0) interferometer.cooldown = Math.max(0, interferometer.cooldown - dt);
     if (comboTimer > 0) {
       comboTimer -= dt;
       if (comboTimer <= 0) combo = 0;
@@ -803,54 +847,74 @@
     const chEnd = rightX - 22;
     const chLen = chEnd - chStart;
     const waveSamples = 90;
+    const cancelProgress = interferometer.activeTimer > 0
+      ? interferometer.activeTimer / interferometer.duration
+      : 0;
+    const waveAmpScale = 1 - cancelProgress * 0.92;
 
     // Blue wave traveling left -> right
     ctx.save();
-    ctx.strokeStyle = "#4da8ff";
-    ctx.shadowColor = "#4da8ff";
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = cancelProgress > 0 ? "#8cf5e6" : "#4da8ff";
+    ctx.shadowColor = cancelProgress > 0 ? "#6ef0d2" : "#4da8ff";
+    ctx.shadowBlur = cancelProgress > 0 ? 18 : 10;
+    ctx.lineWidth = cancelProgress > 0 ? 3.4 : 2.6;
     ctx.beginPath();
     for (let i = 0; i <= waveSamples; i++) {
       const t = i / waveSamples;
       const x = chStart + t * chLen;
       const env = Math.sin(t * Math.PI);
-      const y = cy + Math.sin(t * Math.PI * 10 - elapsed * 6.5) * (10 + 4 * env);
+      const y = cy + Math.sin(t * Math.PI * 10 - elapsed * 6.5) * (10 + 4 * env) * waveAmpScale;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
     // Purple wave traveling right -> left
-    ctx.strokeStyle = "#b45cff";
-    ctx.shadowColor = "#b45cff";
-    ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = cancelProgress > 0 ? "#e8fff9" : "#b45cff";
+    ctx.shadowColor = cancelProgress > 0 ? "#e8fff9" : "#b45cff";
+    ctx.shadowBlur = cancelProgress > 0 ? 18 : 10;
+    ctx.lineWidth = cancelProgress > 0 ? 3.0 : 2.6;
     ctx.beginPath();
     for (let i = 0; i <= waveSamples; i++) {
       const t = i / waveSamples;
       const x = chStart + t * chLen;
       const env = Math.sin(t * Math.PI);
-      const y = cy + Math.sin(t * Math.PI * 10 + elapsed * 6.5) * (10 + 4 * env);
+      const y = cy + Math.sin(t * Math.PI * 10 + elapsed * 6.5) * (10 + 4 * env) * waveAmpScale;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
-    // Destructive interference ripples expanding where the waves collide
-    ctx.shadowBlur = 0;
-    for (let i = 0; i < 4; i++) {
-      const rProg = (elapsed * 0.85 + i * 0.25) % 1;
-      const rx = crystal.x + Math.sin(i * 2.1 + elapsed * 0.9) * 140;
-      const radius = 6 + rProg * 48;
-      const alpha = (1 - rProg) * 0.58;
-      ctx.strokeStyle = i % 2 === 0
-        ? `rgba(77, 168, 255, ${alpha})`
-        : `rgba(180, 92, 255, ${alpha})`;
-      ctx.lineWidth = 2 * (1 - rProg * 0.5);
-      ctx.beginPath();
-      ctx.ellipse(rx, cy, radius, radius * 0.42, 0, 0, Math.PI * 2);
-      ctx.stroke();
+    // Glowing cancellation shockwave rings when Space activates the interferometer
+    if (cancelProgress > 0) {
+      const expand = 1 - cancelProgress;
+      for (let i = 0; i < 3; i++) {
+        const r = 24 + expand * (260 + i * 75);
+        const alpha = cancelProgress * (0.75 - i * 0.18);
+        ctx.strokeStyle = `rgba(170, 255, 240, ${Math.max(0, alpha)})`;
+        ctx.lineWidth = 4 - i;
+        ctx.beginPath();
+        ctx.arc(crystal.x, crystal.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(110, 240, 210, ${cancelProgress * 0.18})`;
+      ctx.fillRect(chStart, cy - 22, chLen, 44);
+    } else {
+      // Destructive interference ripples expanding where the waves collide
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 4; i++) {
+        const rProg = (elapsed * 0.85 + i * 0.25) % 1;
+        const rx = crystal.x + Math.sin(i * 2.1 + elapsed * 0.9) * 140;
+        const radius = 6 + rProg * 48;
+        const alpha = (1 - rProg) * 0.58;
+        ctx.strokeStyle = i % 2 === 0
+          ? `rgba(77, 168, 255, ${alpha})`
+          : `rgba(180, 92, 255, ${alpha})`;
+        ctx.lineWidth = 2 * (1 - rProg * 0.5);
+        ctx.beginPath();
+        ctx.ellipse(rx, cy, radius, radius * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
 
@@ -1164,6 +1228,10 @@
     }
     if (e.code === "KeyP" || e.code === "Escape") {
       togglePause();
+      return;
+    }
+    if (e.code === "Space") {
+      activateInterferometer();
       return;
     }
     keys.add(e.code);
