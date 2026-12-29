@@ -6,6 +6,7 @@
   const scoreValue = document.getElementById("scoreValue");
   const bestValue = document.getElementById("bestValue");
   const waveValue = document.getElementById("waveValue");
+  const comboValue = document.getElementById("comboValue");
   const livesValue = document.getElementById("livesValue");
   const pulseFill = document.getElementById("pulseFill");
 
@@ -44,6 +45,8 @@
   let bestScore = storage.loadBestScore("campaign");
   let wave = 1;
   let combo = 0;
+  let maxCombo = 0;
+  let sporesCollected = 0;
   let comboTimer = 0;
   let shakeTime = 0;
   let shakeIntensity = 0;
@@ -120,6 +123,7 @@
     scoreValue.textContent = String(score);
     bestValue.textContent = String(bestScore);
     waveValue.textContent = String(wave);
+    if (comboValue) { const mult = Math.min(5, 1 + Math.floor(combo / 4)); comboValue.textContent = combo >= 4 ? `x${mult} (${combo})` : `x${mult}`; }
     livesValue.textContent = `${Math.max(0, Math.round((crystal.hp / crystal.maxHp) * 100))}%`;
     if (pulseFill) {
       const ready = 1 - math.clamp(interferometer.cooldown / interferometer.cooldownMax, 0, 1);
@@ -146,6 +150,8 @@
     score = 0;
     wave = 1;
     combo = 0;
+    maxCombo = 0;
+    sporesCollected = 0;
     comboTimer = 0;
     shakeTime = 0;
     sporeTimer = 0.2;
@@ -436,6 +442,8 @@
       }
       if (Math.hypot(player.x - s.x, player.y - s.y) < player.radius + s.r + 5) {
         combo += (s.comboBonus || 1);
+        if (combo > maxCombo) maxCombo = combo;
+        sporesCollected += 1;
         comboTimer = 3.1;
         const mult = Math.min(5, 1 + Math.floor(combo / 4));
         const gained = s.value * mult;

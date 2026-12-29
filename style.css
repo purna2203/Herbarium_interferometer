@@ -78,6 +78,10 @@ body {
   color: var(--cyan);
 }
 
+.value.combo {
+  color: var(--accent);
+}
+
 .hud-meter {
   min-width: 96px;
 }
