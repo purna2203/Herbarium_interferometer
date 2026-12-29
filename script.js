@@ -24,7 +24,7 @@
   const muteBtn = document.getElementById("muteBtn");
   const pauseBtn = document.getElementById("pauseBtn");
 
-  const { config, math, storage, state: stateMod, audio: audioMod } = window.Herbarium;
+  const { config, math, storage, state: stateMod, audio: audioMod, renderer: rendererMod } = window.Herbarium;
   const userSettings = storage.loadSettings();
   const audio = audioMod.createAudioEngine(userSettings);
 
@@ -431,325 +431,13 @@
     }
   }
 
-  function drawConservatoryGlass() {
-    // Rich sunlit-to-deep-emerald sky & conservatory gradient
-    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, "#1c5a57");
-    sky.addColorStop(0.28, "#164840");
-    sky.addColorStop(0.68, "#0e312b");
-    sky.addColorStop(1, "#091f1b");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    // Warm sunlit halo behind the center dome
-    const sunHalo = ctx.createRadialGradient(
-      WIDTH * 0.5,
-      HEIGHT * 0.14,
-      20,
-      WIDTH * 0.5,
-      HEIGHT * 0.22,
-      WIDTH * 0.62
-    );
-    sunHalo.addColorStop(0, "rgba(255, 240, 185, 0.34)");
-    sunHalo.addColorStop(0.4, "rgba(110, 240, 210, 0.14)");
-    sunHalo.addColorStop(1, "rgba(12, 40, 34, 0)");
-    ctx.fillStyle = sunHalo;
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-
-    // Animated diagonal sunbeams filtering through the glass roof
-    ctx.save();
-    for (let i = 0; i < 4; i++) {
-      const sway = Math.sin(elapsed * 0.35 + i * 1.4) * 18;
-      const x = 140 + i * 195 + sway;
-      const beam = ctx.createLinearGradient(x, 0, x + 120, HEIGHT);
-      beam.addColorStop(0, "rgba(255, 246, 200, 0.10)");
-      beam.addColorStop(0.6, "rgba(160, 250, 220, 0.04)");
-      beam.addColorStop(1, "rgba(160, 250, 220, 0)");
-      ctx.fillStyle = beam;
-      ctx.beginPath();
-      ctx.moveTo(x - 36, 0);
-      ctx.lineTo(x + 44, 0);
-      ctx.lineTo(x + 190, HEIGHT);
-      ctx.lineTo(x + 65, HEIGHT);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // Arched glass conservatory wall & roof frame
-    ctx.save();
-    const paneCount = 6;
-    const paneW = WIDTH / paneCount;
-    for (let i = 0; i < paneCount; i++) {
-      const x = i * paneW;
-      const paneGrad = ctx.createLinearGradient(x, 0, x + paneW, HEIGHT * 0.72);
-      paneGrad.addColorStop(0, "rgba(220, 255, 245, 0.08)");
-      paneGrad.addColorStop(0.5, "rgba(130, 225, 205, 0.03)");
-      paneGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = paneGrad;
-      ctx.fillRect(x + 2, 0, paneW - 4, HEIGHT - 84);
-    }
-
-    // Ironwork mullions and horizontal transoms
-    ctx.strokeStyle = "rgba(168, 224, 210, 0.22)";
-    ctx.lineWidth = 3;
-    for (let i = 1; i < paneCount; i++) {
-      const x = i * paneW;
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, HEIGHT - 84);
-      ctx.stroke();
-    }
-
-    ctx.lineWidth = 2.5;
-    for (const y of [96, 230, 375]) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(WIDTH, y);
-      ctx.stroke();
-    }
-
-    // Top arched glass dome ribbing
-    ctx.strokeStyle = "rgba(202, 245, 232, 0.28)";
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.ellipse(WIDTH / 2, 130, WIDTH * 0.56, 130, 0, Math.PI, 0, false);
-    ctx.stroke();
-
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.ellipse(WIDTH / 2, 130, WIDTH * 0.34, 98, 0, Math.PI, 0, false);
-    ctx.stroke();
-
-    // Tiled stone/brass floor ledge
-    const floorGrad = ctx.createLinearGradient(0, HEIGHT - 84, 0, HEIGHT);
-    floorGrad.addColorStop(0, "#1c3b34");
-    floorGrad.addColorStop(0.15, "#152f29");
-    floorGrad.addColorStop(1, "#0a1916");
-    ctx.fillStyle = floorGrad;
-    ctx.fillRect(0, HEIGHT - 84, WIDTH, 84);
-
-    ctx.strokeStyle = "rgba(244, 201, 93, 0.32)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, HEIGHT - 84);
-    ctx.lineTo(WIDTH, HEIGHT - 84);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawFlower(x, y, petalCount, radius, color, centerColor, sway) {
-    ctx.save();
-    ctx.translate(x + sway, y);
-    ctx.fillStyle = color;
-    for (let i = 0; i < petalCount; i++) {
-      const a = (Math.PI * 2 * i) / petalCount;
-      ctx.save();
-      ctx.rotate(a);
-      ctx.beginPath();
-      ctx.ellipse(radius * 0.65, 0, radius * 0.55, radius * 0.32, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.fillStyle = centerColor;
-    ctx.beginPath();
-    ctx.arc(0, 0, radius * 0.32, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawLeafCluster(x, y, scale, flip, sway) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(sway * 0.03);
-    ctx.scale(flip ? -scale : scale, scale);
-
-    const leaves = [
-      { a: -0.9, rx: 14, ry: 44, c: "#1e6e53" },
-      { a: -0.45, rx: 15, ry: 52, c: "#288966" },
-      { a: 0.0, rx: 13, ry: 56, c: "#34a678" },
-      { a: 0.45, rx: 14, ry: 48, c: "#237a5b" },
-      { a: 0.9, rx: 12, ry: 40, c: "#1b634b" }
-    ];
-
-    for (const l of leaves) {
-      ctx.save();
-      ctx.rotate(l.a);
-      ctx.fillStyle = l.c;
-      ctx.beginPath();
-      ctx.ellipse(0, -l.ry * 0.65, l.rx, l.ry * 0.65, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(180, 255, 220, 0.2)";
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(0, -l.ry * 1.1);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  function drawHangingVines() {
-    const anchors = [58, 155, 285, 615, 745, 842];
-    ctx.save();
-    anchors.forEach((ax, idx) => {
-      const length = 75 + (idx % 3) * 34;
-      const sway = Math.sin(elapsed * 1.1 + idx * 1.3) * 8;
-
-      ctx.strokeStyle = "#2b8d68";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(ax, 0);
-      ctx.quadraticCurveTo(ax + sway * 0.6, length * 0.5, ax + sway, length);
-      ctx.stroke();
-
-      for (let i = 1; i <= 4; i++) {
-        const t = i / 4.2;
-        const lx = ax + sway * t * t;
-        const ly = length * t;
-        const side = i % 2 === 0 ? 1 : -1;
-        ctx.fillStyle = i % 2 === 0 ? "#38b382" : "#26825f";
-        ctx.beginPath();
-        ctx.ellipse(lx + side * 8, ly, 9, 5, side * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (idx % 2 === 1) {
-        drawFlower(ax + sway, length + 4, 5, 8, idx === 1 ? "#ff8fa3" : "#f7c86a", "#fff7d6", 0);
-      }
-    });
-    ctx.restore();
-  }
-
-  function drawLabDecorations() {
-    // Left terracotta planter with lush fern & coral flowers
-    ctx.save();
-    const swayL = Math.sin(elapsed * 1.2) * 3;
-    drawLeafCluster(76, HEIGHT - 76, 1.05, false, swayL);
-    drawFlower(52, HEIGHT - 134, 6, 10, "#ff7e8f", "#ffe599", swayL * 0.5);
-    drawFlower(102, HEIGHT - 122, 5, 9, "#c49bff", "#fff0a8", swayL * 0.6);
-
-    ctx.fillStyle = "#8e5138";
-    ctx.beginPath();
-    ctx.moveTo(46, HEIGHT - 82);
-    ctx.lineTo(106, HEIGHT - 82);
-    ctx.lineTo(96, HEIGHT - 34);
-    ctx.lineTo(56, HEIGHT - 34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#a86245";
-    ctx.fillRect(42, HEIGHT - 88, 68, 10);
-
-    // Right terracotta planter with botanical foliage & blossoms
-    const swayR = Math.sin(elapsed * 1.05 + 1.4) * 3;
-    drawLeafCluster(WIDTH - 76, HEIGHT - 76, 1.1, true, swayR);
-    drawFlower(WIDTH - 104, HEIGHT - 138, 6, 10, "#ffd166", "#fff8dc", swayR * 0.5);
-    drawFlower(WIDTH - 52, HEIGHT - 124, 5, 9, "#ff87ab", "#ffe8a3", swayR * 0.6);
-
-    ctx.fillStyle = "#8e5138";
-    ctx.beginPath();
-    ctx.moveTo(WIDTH - 106, HEIGHT - 82);
-    ctx.lineTo(WIDTH - 46, HEIGHT - 82);
-    ctx.lineTo(WIDTH - 56, HEIGHT - 34);
-    ctx.lineTo(WIDTH - 96, HEIGHT - 34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#a86245";
-    ctx.fillRect(WIDTH - 110, HEIGHT - 88, 68, 10);
-
-    // Left laboratory bench items: glowing Erlenmeyer flask with rising bubbles
-    const fx = 166;
-    const fy = HEIGHT - 54;
-    ctx.fillStyle = "rgba(110, 240, 210, 0.25)";
-    ctx.strokeStyle = "rgba(210, 255, 245, 0.58)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(fx - 7, fy - 42);
-    ctx.lineTo(fx - 7, fy - 24);
-    ctx.lineTo(fx - 22, fy);
-    ctx.lineTo(fx + 22, fy);
-    ctx.lineTo(fx + 7, fy - 24);
-    ctx.lineTo(fx + 7, fy - 42);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "rgba(110, 240, 210, 0.62)";
-    ctx.beginPath();
-    ctx.moveTo(fx - 13, fy - 14);
-    ctx.lineTo(fx - 20, fy - 2);
-    ctx.lineTo(fx + 20, fy - 2);
-    ctx.lineTo(fx + 13, fy - 14);
-    ctx.closePath();
-    ctx.fill();
-
-    // Animated bubbles inside flask
-    for (let i = 0; i < 3; i++) {
-      const bProg = (elapsed * 0.65 + i * 0.33) % 1;
-      const bx = fx - 5 + i * 5 + Math.sin(elapsed * 3 + i) * 2;
-      const by = fy - 6 - bProg * 30;
-      ctx.fillStyle = `rgba(220, 255, 248, ${0.75 * (1 - bProg)})`;
-      ctx.beginPath();
-      ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    // Right laboratory specimen jar with glowing amber botanical sample
-    const jx = WIDTH - 166;
-    const jy = HEIGHT - 54;
-    ctx.fillStyle = "rgba(244, 201, 93, 0.16)";
-    ctx.strokeStyle = "rgba(220, 255, 245, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.fillRect(jx - 16, jy - 40, 32, 40);
-    ctx.strokeRect(jx - 16, jy - 40, 32, 40);
-
-    // Brass lid
-    ctx.fillStyle = "#c99f49";
-    ctx.fillRect(jx - 19, jy - 46, 38, 7);
-
-    // Glowing leaf inside jar
-    ctx.fillStyle = "rgba(110, 240, 210, 0.72)";
-    ctx.beginPath();
-    ctx.ellipse(jx, jy - 18 + Math.sin(elapsed * 1.8) * 2, 6, 12, 0.25, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Small brass test-tube stand on right ledge
-    const tx = WIDTH - 236;
-    const ty = HEIGHT - 54;
-    ctx.strokeStyle = "#c99f49";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(tx - 18, ty - 26, 36, 26);
-    const tubeColors = ["#ff8fa3", "#6ef0d2", "#f4c95d"];
-    tubeColors.forEach((col, i) => {
-      const rx = tx - 10 + i * 10;
-      ctx.fillStyle = "rgba(220, 255, 245, 0.22)";
-      ctx.fillRect(rx - 3, ty - 34, 6, 28);
-      ctx.fillStyle = col;
-      ctx.fillRect(rx - 2.5, ty - 20 + (i % 2) * 3, 5, 13 - (i % 2) * 3);
-    });
-    ctx.restore();
-  }
-
   function drawBackground() {
-    drawConservatoryGlass();
-
-    // Subtle brass interferometer rings in the center of the conservatory
-    ctx.save();
-    ctx.lineWidth = 1.4;
-    for (let i = 0; i < 4; i++) {
-      const r = 105 + i * 88 + Math.sin(elapsed * 0.9 + i) * 12;
-      ctx.strokeStyle = i % 2 === 0
-        ? "rgba(110, 240, 210, 0.14)"
-        : "rgba(244, 201, 93, 0.12)";
-      ctx.beginPath();
-      ctx.arc(WIDTH / 2, HEIGHT / 2, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    drawHangingVines();
-    drawLabDecorations();
+    const theme = typeof currentTheme !== "undefined" ? currentTheme : rendererMod.DEFAULT_THEME;
+    const reduced = Boolean(userSettings.reducedMotion);
+    rendererMod.drawConservatoryGlass(ctx, WIDTH, HEIGHT, elapsed, theme, reduced);
+    rendererMod.drawBrassRings(ctx, WIDTH, HEIGHT, elapsed, reduced);
+    rendererMod.drawHangingVines(ctx, elapsed, reduced);
+    rendererMod.drawLabDecorations(ctx, WIDTH, HEIGHT, elapsed, reduced);
 
     for (const m of ambientMotes) {
       ctx.fillStyle = `hsla(${m.hue}, 82%, 76%, ${m.alpha})`;
@@ -1067,6 +755,19 @@
     ctx.lineTo(-8, -4);
     ctx.closePath();
     ctx.fill();
+
+    // Ornate brass pedestal base under crystal
+    ctx.fillStyle = "#4d3c1b";
+    ctx.strokeStyle = "#d4af5a";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-26, 54);
+    ctx.lineTo(26, 54);
+    ctx.lineTo(18, 42);
+    ctx.lineTo(-18, 42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
 
     // Brass pedestal hint & tiltable horizontal beam below crystal
     ctx.restore();
