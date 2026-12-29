@@ -1786,8 +1786,12 @@
     }
   }, { passive: false });
 
+  window.addEventListener("pointerdown", () => { audio.unlock(); }, { once: true });
+
   window.addEventListener("keydown", (e) => {
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    audio.unlock();
+    const isButton = e.target && (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT");
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code) || (e.code === "Space" && !isButton)) {
       e.preventDefault();
     }
     if (e.code === "KeyM") {
