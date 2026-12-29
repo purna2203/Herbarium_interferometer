@@ -22,22 +22,16 @@
   const restartBtn = document.getElementById("restartBtn");
   const menuBtn = document.getElementById("menuBtn");
 
-  const WIDTH = canvas.width;
-  const HEIGHT = canvas.height;
-  const BEST_KEY = "herbarium_interferometer_best";
+  const { config, math, storage, state: stateMod } = window.Herbarium;
+  const WIDTH = config.WIDTH;
+  const HEIGHT = config.HEIGHT;
+  const STATE = config.STATE;
 
-  const STATE = {
-    MENU: "menu",
-    PLAYING: "playing",
-    PAUSED: "paused",
-    GAME_OVER: "gameover"
-  };
-
+  const fsm = stateMod.createStateMachine(STATE.MENU);
   let gameState = STATE.MENU;
   let score = 0;
-  let bestScore = Number(localStorage.getItem(BEST_KEY)) || 0;
+  let bestScore = storage.loadBestScore("campaign");
   let wave = 1;
-  let lives = 3;
   let combo = 0;
   let comboTimer = 0;
   let shakeTime = 0;
@@ -109,18 +103,22 @@
   }
 
   function setState(next) {
+    fsm.force(next);
     gameState = next;
     mainMenu.classList.toggle("hidden", next !== STATE.MENU);
     pauseMenu.classList.toggle("hidden", next !== STATE.PAUSED);
     gameOverMenu.classList.toggle("hidden", next !== STATE.GAME_OVER);
     hud.classList.toggle("hidden", next === STATE.MENU);
     hud.setAttribute("aria-hidden", String(next === STATE.MENU));
+    if (next !== STATE.PLAYING) {
+      keys.clear();
+      pointer.active = false;
+    }
   }
 
   function resetGame() {
     score = 0;
     wave = 1;
-    lives = 3;
     combo = 0;
     comboTimer = 0;
     shakeTime = 0;
@@ -168,10 +166,7 @@
   }
 
   function triggerGameOver() {
-    if (score > bestScore) {
-      bestScore = score;
-      localStorage.setItem(BEST_KEY, String(bestScore));
-    }
+    bestScore = storage.saveBestScore(score, "campaign");
     finalScore.textContent = String(score);
     finalBest.textContent = String(bestScore);
     finalWave.textContent = String(wave);
@@ -280,10 +275,7 @@
     if (canceled > 0) {
       score += canceled * 10;
       wave = 1 + Math.floor(score / 120);
-      if (score > bestScore) {
-        bestScore = score;
-        localStorage.setItem(BEST_KEY, String(bestScore));
-      }
+      bestScore = storage.saveBestScore(score, "campaign");
       updateHUD();
     }
 
@@ -365,10 +357,7 @@
         if (s.value >= 25 && crystal.hp < crystal.maxHp) {
           crystal.hp = Math.min(crystal.maxHp, crystal.hp + 5);
         }
-        if (score > bestScore) {
-          bestScore = score;
-          localStorage.setItem(BEST_KEY, String(bestScore));
-        }
+        bestScore = storage.saveBestScore(score, "campaign");
         addBurst(s.x, s.y, s.color, 14, 170);
         spores.splice(i, 1);
         updateHUD();
@@ -390,10 +379,7 @@
       if (Math.hypot(player.x - t.x, player.y - t.y) < player.radius + t.r + 2) {
         score += 5;
         wave = 1 + Math.floor(score / 120);
-        if (score > bestScore) {
-          bestScore = score;
-          localStorage.setItem(BEST_KEY, String(bestScore));
-        }
+        bestScore = storage.saveBestScore(score, "campaign");
         addBurst(t.x, t.y, "#6ef0d2", 12, 165);
         thorns.splice(i, 1);
         updateHUD();
@@ -1191,7 +1177,8 @@
   }
 
   function loop(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const rawDt = (now - lastTime) / 1000;
+    const dt = Number.isFinite(rawDt) ? math.clamp(rawDt, 0, 0.05) : 0.016;
     lastTime = now;
     elapsed += dt;
 
@@ -1203,6 +1190,14 @@
 
     requestAnimationFrame(loop);
   }
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && gameState === STATE.PLAYING) {
+      setState(STATE.PAUSED);
+    } else if (!document.hidden) {
+      lastTime = performance.now();
+    }
+  });
 
   function updatePointer(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
