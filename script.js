@@ -7,6 +7,7 @@
   const bestValue = document.getElementById("bestValue");
   const waveValue = document.getElementById("waveValue");
   const livesValue = document.getElementById("livesValue");
+  const pulseFill = document.getElementById("pulseFill");
 
   const mainMenu = document.getElementById("mainMenu");
   const pauseMenu = document.getElementById("pauseMenu");
@@ -112,6 +113,11 @@
     bestValue.textContent = String(bestScore);
     waveValue.textContent = String(wave);
     livesValue.textContent = `${Math.max(0, Math.round((crystal.hp / crystal.maxHp) * 100))}%`;
+    if (pulseFill) {
+      const ready = 1 - math.clamp(interferometer.cooldown / interferometer.cooldownMax, 0, 1);
+      pulseFill.style.width = `${Math.round(ready * 100)}%`;
+      pulseFill.style.opacity = ready >= 0.99 ? "1" : "0.65";
+    }
   }
 
   function setState(next) {
@@ -308,7 +314,7 @@
     if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
     if (beam.flashTimer > 0) beam.flashTimer = Math.max(0, beam.flashTimer - dt);
     if (interferometer.activeTimer > 0) interferometer.activeTimer = Math.max(0, interferometer.activeTimer - dt);
-    if (interferometer.cooldown > 0) interferometer.cooldown = Math.max(0, interferometer.cooldown - dt);
+    if (interferometer.cooldown > 0) { interferometer.cooldown = Math.max(0, interferometer.cooldown - dt); if (pulseFill) { const ready = 1 - math.clamp(interferometer.cooldown / interferometer.cooldownMax, 0, 1); pulseFill.style.width = `${Math.round(ready * 100)}%`; pulseFill.style.opacity = ready >= 0.99 ? "1" : "0.65"; } }
     if (comboTimer > 0) {
       comboTimer -= dt;
       if (comboTimer <= 0) combo = 0;
@@ -817,8 +823,8 @@
     ctx.fillRect(-beamHalfW, -4, beamHalfW * 2, 8);
 
     // Glowing energy line along center of beam
-    ctx.strokeStyle = isHit ? "#ff8fa3" : "#6ef0d2";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = isHit ? "#ff8fa3" : (beam.flashTimer > 0 ? "#ffe9a8" : "#6ef0d2");
+    ctx.lineWidth = beam.flashTimer > 0 ? 4 : 2;
     ctx.beginPath();
     ctx.moveTo(-beamHalfW + 14, 0);
     ctx.lineTo(beamHalfW - 14, 0);
