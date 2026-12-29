@@ -31,9 +31,16 @@ function main() {
 
   const html = fs.readFileSync(htmlPath, "utf8");
   const css = fs.readFileSync(cssPath, "utf8");
+  const readmePath = path.join(root, "README.md");
+  const auditPath = path.join(root, "docs", "AUDIT.md");
+  assert(fs.existsSync(readmePath) && fs.readFileSync(readmePath, "utf8").length > 200, "README.md missing or incomplete");
+  assert(fs.existsSync(auditPath), "docs/AUDIT.md missing");
   assert(html.includes("<canvas"), "index.html missing canvas element");
   assert(html.includes("style.css"), "index.html missing style.css link");
   assert(css.length > 100, "style.css appears empty");
+  const openBraces = (css.match(/\{/g) || []).length;
+  const closeBraces = (css.match(/\}/g) || []).length;
+  assert(openBraces === closeBraces, `Unbalanced CSS braces: ${openBraces} { vs ${closeBraces} }`);
 
   // Validate every referenced local script exists and passes node --check
   const scriptTags = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
