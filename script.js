@@ -767,6 +767,115 @@
     ctx.restore();
   }
 
+  function drawInterferometerDevices() {
+    const cy = HEIGHT / 2;
+    const leftX = 46;
+    const rightX = WIDTH - 46;
+    const pulse = 0.5 + 0.5 * Math.sin(elapsed * 4);
+
+    // Narrow glowing energy channel connecting both devices
+    ctx.save();
+    const outerGlow = ctx.createLinearGradient(0, cy - 16, 0, cy + 16);
+    outerGlow.addColorStop(0, "rgba(110, 240, 210, 0)");
+    outerGlow.addColorStop(0.5, `rgba(110, 240, 210, ${0.22 + pulse * 0.14})`);
+    outerGlow.addColorStop(1, "rgba(110, 240, 210, 0)");
+    ctx.fillStyle = outerGlow;
+    ctx.fillRect(leftX + 18, cy - 16, rightX - leftX - 36, 32);
+
+    // Inner narrow beam
+    ctx.strokeStyle = "rgba(110, 240, 210, 0.72)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(leftX + 18, cy);
+    ctx.lineTo(rightX - 18, cy);
+    ctx.stroke();
+
+    // Bright core filament
+    ctx.strokeStyle = "rgba(235, 255, 250, 0.88)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(leftX + 18, cy);
+    ctx.lineTo(rightX - 18, cy);
+    ctx.stroke();
+
+    // Traveling light pulses between devices
+    for (let i = 0; i < 3; i++) {
+      const t = (elapsed * 0.45 + i / 3) % 1;
+      const px = leftX + 20 + t * (rightX - leftX - 40);
+      const pxRev = rightX - 20 - t * (rightX - leftX - 40);
+      ctx.fillStyle = "rgba(244, 201, 93, 0.85)";
+      ctx.beginPath();
+      ctx.arc(px, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(110, 240, 210, 0.8)";
+      ctx.beginPath();
+      ctx.arc(pxRev, cy, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Draw both left & right interferometer devices
+    for (const side of [-1, 1]) {
+      const x = side === -1 ? leftX : rightX;
+      ctx.save();
+      ctx.translate(x, cy);
+      ctx.scale(side === -1 ? 1 : -1, 1);
+
+      // Device emitter halo
+      const halo = ctx.createRadialGradient(14, 0, 2, 14, 0, 34);
+      halo.addColorStop(0, "rgba(110, 240, 210, 0.65)");
+      halo.addColorStop(1, "rgba(110, 240, 210, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(14, 0, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Main brass & emerald chassis
+      ctx.fillStyle = "#163b34";
+      ctx.strokeStyle = "#c99f49";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-24, -44, 38, 88, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Copper coil bands
+      ctx.fillStyle = "#b88a3e";
+      ctx.fillRect(-18, -32, 26, 6);
+      ctx.fillRect(-18, 26, 26, 6);
+
+      // Emitter nozzle facing inward
+      ctx.fillStyle = "#d9b45f";
+      ctx.beginPath();
+      ctx.moveTo(14, -18);
+      ctx.lineTo(24, -10);
+      ctx.lineTo(24, 10);
+      ctx.lineTo(14, 18);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing lens core
+      ctx.fillStyle = "#6ef0d2";
+      ctx.beginPath();
+      ctx.ellipse(22, 0, 4, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f4fffb";
+      ctx.beginPath();
+      ctx.ellipse(22, 0, 2, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Status indicator dots
+      ctx.fillStyle = "#f4c95d";
+      ctx.beginPath();
+      ctx.arc(-5, -14, 3.2, 0, Math.PI * 2);
+      ctx.arc(-5, 14, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function drawCrystalPayload() {
     const bob = Math.sin(elapsed * 2.2) * 5;
     const cx = crystal.x;
@@ -948,6 +1057,7 @@
     }
 
     drawBackground();
+    drawInterferometerDevices();
     drawCrystalPayload();
 
     if (gameState !== STATE.MENU) {
