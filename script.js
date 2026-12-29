@@ -686,7 +686,7 @@
       score += canceled * 10;
       addFloatingText(crystal.x, crystal.y - 46, `CANCELED x${canceled}!`, "#6ef0d2", 18);
       wave = 1 + Math.floor(score / 120);
-      bestScore = storage.saveBestScore(score, "campaign");
+      bestScore = storage.saveBestScore(score, gameMode);
       updateHUD();
     }
 
@@ -840,7 +840,7 @@
           interferometer.cooldown = Math.max(0, interferometer.cooldown - s.cooldownReduce);
           addFloatingText(s.x, s.y - 24, "PULSE +", "#5bb4ff", 12);
         }
-        bestScore = storage.saveBestScore(score, "campaign");
+        bestScore = storage.saveBestScore(score, gameMode);
         audio.playSpore(combo, s.value >= 25);
         addBurst(s.x, s.y, s.color, 14, 170);
         spores.splice(i, 1);
@@ -879,7 +879,7 @@
         addFloatingText(beamHit.cx, beamHit.cy - 10, "+8 DEFLECT", "#f4c95d", 13);
         beam.flashTimer = 0.22;
         wave = 1 + Math.floor(score / 120);
-        bestScore = storage.saveBestScore(score, "campaign");
+        bestScore = storage.saveBestScore(score, gameMode);
         audio.playBeamDeflect();
         addBurst(beamHit.cx, beamHit.cy, "#f4c95d", 10, 180);
         addBurst(beamHit.cx, beamHit.cy, "#6ef0d2", 6, 140);
@@ -905,7 +905,7 @@
         intercepts += 1;
         wave = 1 + Math.floor(score / 120);
         addFloatingText(t.x, t.y - 6, `+${pts}`, t.stroke || "#6ef0d2", 13);
-        bestScore = storage.saveBestScore(score, "campaign");
+        bestScore = storage.saveBestScore(score, gameMode);
         audio.playShatter(t.type === "briar");
         addBurst(t.x, t.y, t.color || "#6ef0d2", 12, 165);
         maybeDropPowerUp(t.x, t.y, t.type === "briar" ? 0.3 : 0.1);
@@ -1765,10 +1765,16 @@
 
   function updatePointer(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    pointer.x = ((clientX - rect.left) / rect.width) * WIDTH;
-    pointer.y = ((clientY - rect.top) / rect.height) * HEIGHT;
+    if (!rect.width || !rect.height) return;
+    pointer.x = math.clamp(((clientX - rect.left) / rect.width) * WIDTH, 0, WIDTH);
+    pointer.y = math.clamp(((clientY - rect.top) / rect.height) * HEIGHT, 0, HEIGHT);
     pointer.active = true;
   }
+
+  window.addEventListener("blur", () => {
+    keys.clear();
+    pointer.active = false;
+  });
 
   canvas.addEventListener("contextmenu", (e) => {
     e.preventDefault();
