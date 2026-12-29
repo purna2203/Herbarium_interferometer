@@ -22,7 +22,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 20% 15%, #12362e 0%, var(--bg-deep) 58%, #040a09 100%);
+  background: radial-gradient(circle at 50% 0%, #1d594c 0%, #0d2b25 45%, #061412 100%);
   color: var(--text);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   padding: 16px;
