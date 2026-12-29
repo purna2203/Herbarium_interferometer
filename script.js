@@ -60,6 +60,15 @@
     angle: 0
   };
 
+  const crystal = {
+    x: WIDTH / 2,
+    y: HEIGHT / 2,
+    radius: 26,
+    hp: 100,
+    maxHp: 100,
+    hitFlash: 0
+  };
+
   let spores = [];
   let thorns = [];
   let particles = [];
@@ -81,7 +90,7 @@
     scoreValue.textContent = String(score);
     bestValue.textContent = String(bestScore);
     waveValue.textContent = String(wave);
-    livesValue.textContent = String(lives);
+    livesValue.textContent = `${Math.max(0, Math.round((crystal.hp / crystal.maxHp) * 100))}%`;
   }
 
   function setState(next) {
@@ -103,8 +112,11 @@
     sporeTimer = 0.2;
     thornTimer = 1.0;
 
+    crystal.hp = crystal.maxHp;
+    crystal.hitFlash = 0;
+
     player.x = WIDTH / 2;
-    player.y = HEIGHT / 2;
+    player.y = HEIGHT / 2 + 88;
     player.invuln = 1.2;
     player.angle = 0;
 
@@ -204,7 +216,7 @@
       y = Math.random() * HEIGHT;
     }
 
-    const aimAngle = Math.atan2(player.y - y, player.x - x) + (Math.random() - 0.5) * 0.55;
+    const aimAngle = Math.atan2(crystal.y - y, crystal.x - x) + (Math.random() - 0.5) * 0.25;
     const speed = 115 + wave * 20 + Math.random() * 45;
     thorns.push({
       x,
@@ -233,6 +245,7 @@
   function updateGame(dt) {
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+    if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
     if (comboTimer > 0) {
       comboTimer -= dt;
       if (comboTimer <= 0) combo = 0;
@@ -292,6 +305,9 @@
         const mult = Math.min(4, 1 + Math.floor(combo / 4));
         score += s.value * mult;
         wave = 1 + Math.floor(score / 120);
+        if (s.value >= 25 && crystal.hp < crystal.maxHp) {
+          crystal.hp = Math.min(crystal.maxHp, crystal.hp + 5);
+        }
         if (score > bestScore) {
           bestScore = score;
           localStorage.setItem(BEST_KEY, String(bestScore));
@@ -313,17 +329,32 @@
         continue;
       }
 
-      if (player.invuln <= 0 && Math.hypot(player.x - t.x, player.y - t.y) < player.radius + t.r - 4) {
-        lives -= 1;
+      // Player prism intercepts and shatters shadow thorns to protect the crystal
+      if (Math.hypot(player.x - t.x, player.y - t.y) < player.radius + t.r + 2) {
+        score += 5;
+        wave = 1 + Math.floor(score / 120);
+        if (score > bestScore) {
+          bestScore = score;
+          localStorage.setItem(BEST_KEY, String(bestScore));
+        }
+        addBurst(t.x, t.y, "#6ef0d2", 12, 165);
+        thorns.splice(i, 1);
+        updateHUD();
+        continue;
+      }
+
+      // Shadow thorn hits the central crystal payload
+      if (Math.hypot(crystal.x - t.x, crystal.y - t.y) < crystal.radius + t.r - 4) {
+        crystal.hp = Math.max(0, crystal.hp - 20);
+        crystal.hitFlash = 0.35;
         combo = 0;
-        player.invuln = 1.4;
-        shakeTime = 0.28;
-        shakeIntensity = 8;
-        addBurst(player.x, player.y, "#ff6b7a", 20, 210);
+        shakeTime = 0.32;
+        shakeIntensity = 9;
+        addBurst(crystal.x, crystal.y, "#ff6b7a", 24, 220);
         thorns.splice(i, 1);
         updateHUD();
 
-        if (lives <= 0) {
+        if (crystal.hp <= 0) {
           triggerGameOver();
           return;
         }
@@ -723,6 +754,86 @@
     ctx.restore();
   }
 
+  function drawCrystalPayload() {
+    const bob = Math.sin(elapsed * 2.2) * 5;
+    const cx = crystal.x;
+    const cy = crystal.y + bob;
+    const hpRatio = Math.max(0, crystal.hp / crystal.maxHp);
+    const isHit = crystal.hitFlash > 0;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer bioluminescent aura
+    const auraR = crystal.radius * 3.1 + Math.sin(elapsed * 3) * 6;
+    const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, auraR);
+    aura.addColorStop(0, isHit ? "rgba(255, 107, 122, 0.58)" : "rgba(110, 240, 210, 0.48)");
+    aura.addColorStop(0.5, isHit ? "rgba(255, 107, 122, 0.2)" : "rgba(244, 201, 93, 0.16)");
+    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Circular health ring around crystal
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, crystal.radius + 18, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = hpRatio > 0.45 ? "#6ef0d2" : "#ff6b7a";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, crystal.radius + 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hpRatio);
+    ctx.stroke();
+
+    // Crystal facet body
+    const bodyGrad = ctx.createLinearGradient(-18, -32, 18, 32);
+    if (isHit) {
+      bodyGrad.addColorStop(0, "#ffe3e6");
+      bodyGrad.addColorStop(0.5, "#ff6b7a");
+      bodyGrad.addColorStop(1, "#a62c43");
+    } else {
+      bodyGrad.addColorStop(0, "#effffa");
+      bodyGrad.addColorStop(0.45, "#6ef0d2");
+      bodyGrad.addColorStop(1, "#1e8f7f");
+    }
+
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = isHit ? "#ffd6dc" : "#f4fffb";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -34);
+    ctx.lineTo(20, -6);
+    ctx.lineTo(13, 24);
+    ctx.lineTo(0, 34);
+    ctx.lineTo(-13, 24);
+    ctx.lineTo(-20, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner glowing core facet
+    ctx.fillStyle = isHit ? "rgba(255, 240, 240, 0.65)" : "rgba(255, 250, 210, 0.65)";
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(8, -4);
+    ctx.lineTo(0, 16);
+    ctx.lineTo(-8, -4);
+    ctx.closePath();
+    ctx.fill();
+
+    // Brass pedestal hint below crystal
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "rgba(201, 159, 73, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(crystal.x, crystal.y + 44, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawPlayer() {
     ctx.save();
     ctx.translate(player.x, player.y);
@@ -783,6 +894,7 @@
     }
 
     drawBackground();
+    drawCrystalPayload();
 
     if (gameState !== STATE.MENU) {
       for (const s of spores) drawSpore(s);
