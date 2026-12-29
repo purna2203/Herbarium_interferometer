@@ -75,11 +75,13 @@
 
   const beam = {
     angle: 0,
-    maxAngle: 0.45,
-    tiltSpeed: 1.85,
+    maxAngle: 0.48,
+    tiltSpeed: 2.05,
     halfW: 240,
-    yOffset: 46
+    yOffset: 46,
+    flashTimer: 0
   };
+  let beamDeflects = 0;
 
   const interferometer = {
     activeTimer: 0,
@@ -138,6 +140,8 @@
     crystal.hp = crystal.maxHp;
     crystal.hitFlash = 0;
     beam.angle = 0;
+    beam.flashTimer = 0;
+    beamDeflects = 0;
     interferometer.activeTimer = 0;
     interferometer.cooldown = 0;
 
@@ -302,6 +306,7 @@
     if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
     if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
     if (crystal.hitFlash > 0) crystal.hitFlash = Math.max(0, crystal.hitFlash - dt);
+    if (beam.flashTimer > 0) beam.flashTimer = Math.max(0, beam.flashTimer - dt);
     if (interferometer.activeTimer > 0) interferometer.activeTimer = Math.max(0, interferometer.activeTimer - dt);
     if (interferometer.cooldown > 0) interferometer.cooldown = Math.max(0, interferometer.cooldown - dt);
     if (comboTimer > 0) {
@@ -386,6 +391,23 @@
 
       if (t.x < -60 || t.x > WIDTH + 60 || t.y < -60 || t.y > HEIGHT + 60) {
         thorns.splice(i, 1);
+        continue;
+      }
+
+      // Tilted brass beam physically deflects and shatters shadow thorns
+      const beamSeg = math.getBeamEndpoints(crystal.x, crystal.y + beam.yOffset, beam.halfW, beam.angle);
+      const beamHit = math.distanceToSegment(t.x, t.y, beamSeg.x1, beamSeg.y1, beamSeg.x2, beamSeg.y2);
+      if (beamHit.distance < t.r + 7) {
+        score += 8;
+        beamDeflects += 1;
+        beam.flashTimer = 0.22;
+        wave = 1 + Math.floor(score / 120);
+        bestScore = storage.saveBestScore(score, "campaign");
+        audio.playBeamDeflect();
+        addBurst(beamHit.cx, beamHit.cy, "#f4c95d", 10, 180);
+        addBurst(beamHit.cx, beamHit.cy, "#6ef0d2", 6, 140);
+        thorns.splice(i, 1);
+        updateHUD();
         continue;
       }
 
