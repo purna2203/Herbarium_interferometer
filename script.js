@@ -69,6 +69,14 @@
     hitFlash: 0
   };
 
+  const beam = {
+    angle: 0,
+    maxAngle: 0.45,
+    tiltSpeed: 1.85,
+    halfW: 240,
+    yOffset: 46
+  };
+
   let spores = [];
   let thorns = [];
   let particles = [];
@@ -114,6 +122,7 @@
 
     crystal.hp = crystal.maxHp;
     crystal.hitFlash = 0;
+    beam.angle = 0;
 
     player.x = WIDTH / 2;
     player.y = HEIGHT / 2 + 88;
@@ -255,8 +264,12 @@
     let dy = 0;
     if (keys.has("ArrowUp") || keys.has("KeyW")) dy -= 1;
     if (keys.has("ArrowDown") || keys.has("KeyS")) dy += 1;
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) dx -= 1;
-    if (keys.has("ArrowRight") || keys.has("KeyD")) dx += 1;
+    if (keys.has("KeyA")) dx -= 1;
+    if (keys.has("KeyD")) dx += 1;
+
+    // Tilt the horizontal beam left/right with ArrowLeft and ArrowRight
+    if (keys.has("ArrowLeft")) beam.angle = Math.max(-beam.maxAngle, beam.angle - beam.tiltSpeed * dt);
+    if (keys.has("ArrowRight")) beam.angle = Math.min(beam.maxAngle, beam.angle + beam.tiltSpeed * dt);
 
     if (dx !== 0 || dy !== 0) {
       pointer.active = false;
@@ -824,46 +837,54 @@
     ctx.closePath();
     ctx.fill();
 
-    // Brass pedestal hint & horizontal beam below crystal
+    // Brass pedestal hint & tiltable horizontal beam below crystal
     ctx.restore();
     ctx.save();
-    const beamY = crystal.y + 46;
-    const beamHalfW = 240;
+    const beamY = crystal.y + beam.yOffset;
+    const beamHalfW = beam.halfW;
+
+    ctx.translate(crystal.x, beamY);
+    ctx.rotate(beam.angle);
 
     // Soft glow under the horizontal beam
-    const beamGlow = ctx.createLinearGradient(crystal.x - beamHalfW, beamY, crystal.x + beamHalfW, beamY);
+    const beamGlow = ctx.createLinearGradient(-beamHalfW, 0, beamHalfW, 0);
     beamGlow.addColorStop(0, "rgba(110, 240, 210, 0)");
     beamGlow.addColorStop(0.5, isHit ? "rgba(255, 107, 122, 0.55)" : "rgba(110, 240, 210, 0.5)");
     beamGlow.addColorStop(1, "rgba(110, 240, 210, 0)");
     ctx.fillStyle = beamGlow;
-    ctx.fillRect(crystal.x - beamHalfW, beamY - 8, beamHalfW * 2, 16);
+    ctx.fillRect(-beamHalfW, -8, beamHalfW * 2, 16);
 
     // Metallic brass/teal horizontal beam bar
-    const barGrad = ctx.createLinearGradient(0, beamY - 5, 0, beamY + 5);
+    const barGrad = ctx.createLinearGradient(0, -5, 0, 5);
     barGrad.addColorStop(0, "#e6c675");
     barGrad.addColorStop(0.5, "#8f6f2e");
     barGrad.addColorStop(1, "#4e3c18");
     ctx.fillStyle = barGrad;
-    ctx.fillRect(crystal.x - beamHalfW, beamY - 4, beamHalfW * 2, 8);
+    ctx.fillRect(-beamHalfW, -4, beamHalfW * 2, 8);
 
     // Glowing energy line along center of beam
     ctx.strokeStyle = isHit ? "#ff8fa3" : "#6ef0d2";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(crystal.x - beamHalfW + 14, beamY);
-    ctx.lineTo(crystal.x + beamHalfW - 14, beamY);
+    ctx.moveTo(-beamHalfW + 14, 0);
+    ctx.lineTo(beamHalfW - 14, 0);
     ctx.stroke();
 
     // Small brass end caps
     ctx.fillStyle = "#c99f49";
-    ctx.fillRect(crystal.x - beamHalfW - 4, beamY - 8, 8, 16);
-    ctx.fillRect(crystal.x + beamHalfW - 4, beamY - 8, 8, 16);
+    ctx.fillRect(-beamHalfW - 4, -8, 8, 16);
+    ctx.fillRect(beamHalfW - 4, -8, 8, 16);
 
-    // Pedestal base ellipse
-    ctx.fillStyle = "rgba(201, 159, 73, 0.32)";
+    // Center pivot ring
+    ctx.fillStyle = "#e6c675";
     ctx.beginPath();
-    ctx.ellipse(crystal.x, beamY, 32, 7, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, 7, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = isHit ? "#ff6b7a" : "#6ef0d2";
+    ctx.beginPath();
+    ctx.arc(0, 0, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
