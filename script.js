@@ -633,6 +633,66 @@
     }
   }
 
+  function drawPowerUp(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const pulse = 1 + Math.sin(p.pulse) * 0.12;
+    ctx.scale(pulse, pulse);
+    const alpha = p.life < 2.5 ? 0.5 + 0.5 * Math.abs(Math.sin(elapsed * 12)) : 1;
+    ctx.globalAlpha = alpha;
+    const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, p.r * 2.1);
+    glow.addColorStop(0, p.color);
+    glow.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#0e2b26";
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, -p.r);
+    ctx.lineTo(p.r, 0);
+    ctx.lineTo(0, p.r);
+    ctx.lineTo(-p.r, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fffdf6";
+    ctx.font = "700 14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.symbol || "★", 0, 1);
+    ctx.restore();
+  }
+
+  function drawActiveBuffBadges() {
+    const entries = Object.entries(activeBuffs).filter(([, t]) => t > 0);
+    if (entries.length === 0) return;
+    ctx.save();
+    entries.forEach(([key, rem], idx) => {
+      const def = config.POWERUP_TYPES[key] || { label: key, color: "#6ef0d2", symbol: "★" };
+      const x = 16;
+      const y = 16 + idx * 30;
+      ctx.fillStyle = "rgba(8, 24, 21, 0.82)";
+      ctx.strokeStyle = def.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x, y, 138, 24, 999);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = def.color;
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${def.symbol} ${def.label}`, x + 10, y + 12);
+      ctx.fillStyle = "#eefaf5";
+      ctx.textAlign = "right";
+      ctx.fillText(`${rem.toFixed(1)}s`, x + 128, y + 12);
+    });
+    ctx.restore();
+  }
+
   function drawSpore(s) {
     const glowR = s.r + 6 + Math.sin(s.pulse) * 3;
     ctx.save();
@@ -945,6 +1005,18 @@
     ctx.save();
     ctx.translate(cx, cy);
 
+    if (activeBuffs.aegis > 0) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(110, 240, 210, 0.78)";
+      ctx.fillStyle = "rgba(110, 240, 210, 0.12)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(0, 0, crystal.radius + 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Outer bioluminescent aura
     const auraR = crystal.radius * 3.1 + Math.sin(elapsed * 3) * 6;
     const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, auraR);
@@ -1159,10 +1231,12 @@
 
     if (gameState !== STATE.MENU) {
       for (const s of spores) drawSpore(s);
+      for (const p of powerUps) drawPowerUp(p);
       for (const t of thorns) drawThorn(t);
       drawPlayer();
       drawParticles();
       drawFloatingTexts();
+      drawActiveBuffBadges();
     }
 
     ctx.restore();
