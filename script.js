@@ -763,10 +763,11 @@
     player.y = Math.max(margin, Math.min(HEIGHT - margin, player.y));
     player.angle += dt * 1.8;
 
+    const activeLvl = getActiveLevel();
     sporeTimer -= dt;
     if (sporeTimer <= 0 && spores.length < 7) {
       spawnSpore();
-      sporeTimer = Math.max(0.75, 1.55 - wave * 0.08);
+      sporeTimer = Math.max(0.7, activeLvl.sporeBaseInterval - (gameMode === config.MODE.ENDLESS ? wave * 0.03 : 0));
     }
 
     powerUpTimer -= dt;
@@ -796,7 +797,8 @@
     thornTimer -= dt;
     if (thornTimer <= 0) {
       spawnThorn();
-      thornTimer = Math.max(0.45, 1.35 - wave * 0.09);
+      const base = activeLvl.thornBaseInterval - (gameMode === config.MODE.ENDLESS ? wave * 0.045 : 0);
+      thornTimer = Math.max(0.48, base * (activeBoss ? 1.45 : 1));
     }
 
     for (let i = spores.length - 1; i >= 0; i--) {
