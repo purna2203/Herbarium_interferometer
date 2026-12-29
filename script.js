@@ -21,8 +21,18 @@
   const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const restartBtn = document.getElementById("restartBtn");
   const menuBtn = document.getElementById("menuBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
 
-  const { config, math, storage, state: stateMod } = window.Herbarium;
+  const { config, math, storage, state: stateMod, audio: audioMod } = window.Herbarium;
+  const userSettings = storage.loadSettings();
+  const audio = audioMod.createAudioEngine(userSettings);
+
+  function syncMuteUI() {
+    if (!muteBtn) return;
+    muteBtn.textContent = userSettings.muted ? "🔇" : "🔊";
+    muteBtn.setAttribute("aria-pressed", String(Boolean(userSettings.muted)));
+  }
   const WIDTH = config.WIDTH;
   const HEIGHT = config.HEIGHT;
   const STATE = config.STATE;
@@ -148,6 +158,8 @@
   }
 
   function startGame() {
+    audio.unlock();
+    audio.playClick();
     resetGame();
     setState(STATE.PLAYING);
   }
@@ -280,6 +292,7 @@
     }
 
     // Center glowing cancellation burst
+    audio.playCancel();
     addBurst(crystal.x, crystal.y, "#e8fff9", 26, 260);
     addBurst(crystal.x, crystal.y, "#4da8ff", 14, 210);
     addBurst(crystal.x, crystal.y, "#b45cff", 14, 210);
@@ -358,6 +371,7 @@
           crystal.hp = Math.min(crystal.maxHp, crystal.hp + 5);
         }
         bestScore = storage.saveBestScore(score, "campaign");
+        audio.playSpore(combo, s.value >= 25);
         addBurst(s.x, s.y, s.color, 14, 170);
         spores.splice(i, 1);
         updateHUD();
@@ -380,6 +394,7 @@
         score += 5;
         wave = 1 + Math.floor(score / 120);
         bestScore = storage.saveBestScore(score, "campaign");
+        audio.playShatter(false);
         addBurst(t.x, t.y, "#6ef0d2", 12, 165);
         thorns.splice(i, 1);
         updateHUD();
@@ -393,6 +408,7 @@
         combo = 0;
         shakeTime = 0.32;
         shakeIntensity = 9;
+        audio.playCrystalHit();
         addBurst(crystal.x, crystal.y, "#ff6b7a", 24, 220);
         thorns.splice(i, 1);
         updateHUD();
@@ -1238,10 +1254,31 @@
 
   startBtn.addEventListener("click", startGame);
   restartBtn.addEventListener("click", startGame);
-  resumeBtn.addEventListener("click", togglePause);
-  pauseMenuBtn.addEventListener("click", goToMenu);
-  menuBtn.addEventListener("click", goToMenu);
+  resumeBtn.addEventListener("click", () => {
+    audio.playClick();
+    togglePause();
+  });
+  pauseMenuBtn.addEventListener("click", () => {
+    audio.playClick();
+    goToMenu();
+  });
+  menuBtn.addEventListener("click", () => {
+    audio.playClick();
+    goToMenu();
+  });
+  muteBtn.addEventListener("click", () => {
+    audio.unlock();
+    userSettings.muted = audio.toggleMute();
+    storage.saveSettings(userSettings);
+    syncMuteUI();
+    audio.playClick();
+  });
+  pauseBtn.addEventListener("click", () => {
+    audio.playClick();
+    togglePause();
+  });
 
+  syncMuteUI();
   initAmbientMotes();
   updateHUD();
   setState(STATE.MENU);
