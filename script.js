@@ -824,12 +824,45 @@
     ctx.closePath();
     ctx.fill();
 
-    // Brass pedestal hint below crystal
+    // Brass pedestal hint & horizontal beam below crystal
     ctx.restore();
     ctx.save();
-    ctx.fillStyle = "rgba(201, 159, 73, 0.28)";
+    const beamY = crystal.y + 46;
+    const beamHalfW = 240;
+
+    // Soft glow under the horizontal beam
+    const beamGlow = ctx.createLinearGradient(crystal.x - beamHalfW, beamY, crystal.x + beamHalfW, beamY);
+    beamGlow.addColorStop(0, "rgba(110, 240, 210, 0)");
+    beamGlow.addColorStop(0.5, isHit ? "rgba(255, 107, 122, 0.55)" : "rgba(110, 240, 210, 0.5)");
+    beamGlow.addColorStop(1, "rgba(110, 240, 210, 0)");
+    ctx.fillStyle = beamGlow;
+    ctx.fillRect(crystal.x - beamHalfW, beamY - 8, beamHalfW * 2, 16);
+
+    // Metallic brass/teal horizontal beam bar
+    const barGrad = ctx.createLinearGradient(0, beamY - 5, 0, beamY + 5);
+    barGrad.addColorStop(0, "#e6c675");
+    barGrad.addColorStop(0.5, "#8f6f2e");
+    barGrad.addColorStop(1, "#4e3c18");
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(crystal.x - beamHalfW, beamY - 4, beamHalfW * 2, 8);
+
+    // Glowing energy line along center of beam
+    ctx.strokeStyle = isHit ? "#ff8fa3" : "#6ef0d2";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(crystal.x, crystal.y + 44, 28, 7, 0, 0, Math.PI * 2);
+    ctx.moveTo(crystal.x - beamHalfW + 14, beamY);
+    ctx.lineTo(crystal.x + beamHalfW - 14, beamY);
+    ctx.stroke();
+
+    // Small brass end caps
+    ctx.fillStyle = "#c99f49";
+    ctx.fillRect(crystal.x - beamHalfW - 4, beamY - 8, 8, 16);
+    ctx.fillRect(crystal.x + beamHalfW - 4, beamY - 8, 8, 16);
+
+    // Pedestal base ellipse
+    ctx.fillStyle = "rgba(201, 159, 73, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(crystal.x, beamY, 32, 7, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
