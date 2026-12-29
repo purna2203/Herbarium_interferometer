@@ -169,6 +169,14 @@
   }
   const WIDTH = config.WIDTH;
   const HEIGHT = config.HEIGHT;
+  function configureCanvasDPR() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(WIDTH * dpr);
+    canvas.height = Math.round(HEIGHT * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  configureCanvasDPR();
+  window.addEventListener("resize", configureCanvasDPR);
   const STATE = config.STATE;
 
   const fsm = stateMod.createStateMachine(STATE.MENU);
